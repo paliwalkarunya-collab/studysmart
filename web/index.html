@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudySprint — Modern Student Productivity & Analytics</title>
+  <!-- Google Fonts: Outfit, Plus Jakarta Sans, Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+</head>
+<body class="dark-theme">
+  <!-- Subtle Cinematic Ambient Mesh Orbs -->
+  <div class="ambient-glow orb-violet"></div>
+  <div class="ambient-glow orb-cyan"></div>
+  <div class="ambient-glow orb-emerald"></div>
+
+  <!-- Film-grain / Micro-noise Texture Overlay -->
+  <div class="noise-overlay" aria-hidden="true"></div>
+
+  <!-- Floating Island Navigation Bar -->
+  <header class="nav-island-wrapper">
+    <nav class="floating-nav-island" aria-label="Main Navigation">
+      <div class="nav-brand" onclick="app.switchTab('dashboard')">
+        <div class="brand-bolt">⚡</div>
+        <div class="brand-text">
+          <span class="brand-title">StudySprint</span>
+          <span class="brand-tag">DAV B.Tech</span>
+        </div>
+      </div>
+
+      <div class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-tab="dashboard" role="tab" aria-selected="true" onclick="app.switchTab('dashboard')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-tab" data-tab="scheduler" role="tab" aria-selected="false" onclick="app.switchTab('scheduler')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke_width="1.8"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h4"/></svg>
+          <span>Study Plan</span>
+        </button>
+        <button class="nav-tab" data-tab="tasks" role="tab" aria-selected="false" onclick="app.switchTab('tasks')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Tasks</span>
+          <span class="badge-count" id="nav-pending-count">0</span>
+        </button>
+        <button class="nav-tab" data-tab="subjects" role="tab" aria-selected="false" onclick="app.switchTab('subjects')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Subjects</span>
+        </button>
+        <button class="nav-tab" data-tab="analytics" role="tab" aria-selected="false" onclick="app.switchTab('analytics')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Analytics</span>
+        </button>
+        <button class="nav-tab" data-tab="viva" role="tab" aria-selected="false" onclick="app.switchTab('viva')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="19" x2="20" y2="19"/><polyline points="4 5 10 13 14 9 20 17"/></svg>
+          <span>Algorithm Simulator</span>
+        </button>
+        <button class="nav-tab" data-tab="chat" role="tab" aria-selected="false" onclick="app.switchTab('chat')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z"/><path d="M19 17L19.8 19L22 19.8L19.8 20.6L19 22.8L18.2 20.6L16 19.8L18.2 19L19 17Z"/></svg>
+          <span>StudySprint AI</span>
+        </button>
+        <button class="nav-tab" data-tab="settings" role="tab" aria-selected="false" onclick="app.switchTab('settings')">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+
+      <div class="nav-actions">
+        <button class="btn-island-primary" onclick="app.openNewTaskModal()">
+          <span>Add Task</span>
+          <span class="btn-icon-circle">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main View Container -->
+  <main class="app-main-viewport">
+    
+    <!-- ========================================================================= -->
+    <!-- TAB 1: DASHBOARD -->
+    <!-- ========================================================================= -->
+    <section id="tab-dashboard" class="view-tab active">
+      <div class="hero-header-row">
+        <div>
+          <div class="eyebrow-pill">
+            <span class="pulse-dot"></span>
+            <span id="header-date-display">Live Academic Session</span>
+          </div>
+          <h1 class="hero-headline">Daily Academic Command Center</h1>
+          <p class="hero-subtext">Automated weighted prioritization and capacity-constrained schedule generator.</p>
+        </div>
+        <div class="quick-status-cluster">
+          <button type="button" id="classroom-status-pill" class="classroom-status-pill is-disconnected" onclick="app.handleClassroomPillClick()" title="Connect Google Classroom">
+            <span class="classroom-pill-dot"></span>
+            <span class="classroom-pill-text">Connect Classroom (1-Time)</span>
+          </button>
+          <div class="status-chip">
+            <span class="chip-label">Capacity Cap</span>
+            <span class="chip-val" id="stat-daily-cap">4.0h / day</span>
+          </div>
+          <div class="status-chip">
+            <span class="chip-label">Study Horizon</span>
+            <span class="chip-val" id="stat-horizon">7 Days</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Non-intrusive Classroom Reconnect Banner (visible when needs_login === true) -->
+      <div id="classroom-reconnect-banner" class="classroom-reconnect-banner hidden" role="status">
+        <div class="reconnect-banner-left">
+          <span class="reconnect-banner-dot"></span>
+          <div>
+            <div class="reconnect-banner-title">Google Classroom session expired</div>
+            <div class="reconnect-banner-sub" id="classroom-reconnect-sub">Your persistent Classroom login expired. Reconnect in one click to resume automatic assignment sync.</div>
+          </div>
+        </div>
+        <div class="reconnect-banner-actions">
+          <button type="button" class="btn-island-primary reconnect-btn" onclick="app.connectClassroom()">
+            <span>Reconnect Google Classroom</span>
+            <span class="btn-icon-circle">↻</span>
+          </button>
+          <button type="button" class="btn-subtle-pill" onclick="app.dismissReconnectBanner()" title="Dismiss notice">Dismiss</button>
+        </div>
+      </div>
+
+      <!-- Bento Grid: Top Metrics & Live Capacity Gauge -->
+      <div class="bento-grid dashboard-bento">
+        <!-- Card 1: Today's Capacity Gauge & Ring -->
+        <div class="bezel-shell bento-col-4">
+          <div class="bezel-core capacity-card-core">
+            <div class="card-eyebrow">Capacity Allocation</div>
+            <div class="capacity-gauge-wrap">
+              <svg class="capacity-ring-svg" viewBox="0 0 120 120">
+                <circle class="ring-bg" cx="60" cy="60" r="48"/>
+                <circle class="ring-progress" id="capacity-ring" cx="60" cy="60" r="48"/>
+              </svg>
+              <div class="ring-inner-stat">
+                <span class="ring-value" id="today-planned-hours">0.0</span>
+                <span class="ring-sub" id="today-max-hours">/ 4.0h</span>
+              </div>
+            </div>
+            <div class="capacity-caption">
+              <div class="status-badge-inline" id="capacity-util-badge">Safe Load</div>
+              <p class="caption-text" id="capacity-caption-text">You have allocated 0.0 hours today.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: 4-Way KPI Metric Bento -->
+        <div class="bezel-shell bento-col-8">
+          <div class="bezel-core kpi-matrix-core">
+            <div class="kpi-mini-card">
+              <div class="kpi-icon-wrap violet">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <div class="kpi-info">
+                <span class="kpi-val" id="kpi-pending">0</span>
+                <span class="kpi-label">Pending Tasks</span>
+              </div>
+            </div>
+
+            <div class="kpi-mini-card">
+              <div class="kpi-icon-wrap emerald">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </div>
+              <div class="kpi-info">
+                <span class="kpi-val" id="kpi-completed">0</span>
+                <span class="kpi-label">Completed Tasks</span>
+              </div>
+            </div>
+
+            <div class="kpi-mini-card">
+              <div class="kpi-icon-wrap rose">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              </div>
+              <div class="kpi-info">
+                <span class="kpi-val" id="kpi-overdue">0</span>
+                <span class="kpi-label">Overdue Tasks</span>
+              </div>
+            </div>
+
+            <div class="kpi-mini-card">
+              <div class="kpi-icon-wrap amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              </div>
+              <div class="kpi-info">
+                <span class="kpi-val" id="kpi-hours">0.0h</span>
+                <span class="kpi-label">Remaining Workload</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Secondary Row: Today's Study Sessions & Urgent Spotlight -->
+      <div class="bento-grid section-gap">
+        <!-- Today's Schedule Timeline -->
+        <div class="bezel-shell bento-col-7">
+          <div class="bezel-core sessions-schedule-core">
+            <div class="section-card-header">
+              <div>
+                <div class="card-eyebrow">Greedy Capacity Engine</div>
+                <h3 class="card-title">Today's Study Plan</h3>
+              </div>
+              <button class="btn-subtle-pill" onclick="app.switchTab('scheduler')">
+                <span>View Full Schedule</span>
+                <span class="pill-arrow">↗</span>
+              </button>
+            </div>
+            <div class="today-sessions-list" id="today-sessions-container">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Urgent Deadlines Spotlight -->
+        <div class="bezel-shell bento-col-5">
+          <div class="bezel-core urgent-spotlight-core">
+            <div class="section-card-header">
+              <div>
+                <div class="card-eyebrow">Imminent Deadlines</div>
+                <h3 class="card-title">Urgent Attention</h3>
+              </div>
+              <span class="urgency-counter-badge" id="urgent-badge-count">0 due soon</span>
+            </div>
+            <div class="urgent-items-list" id="urgent-tasks-container">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 2: STUDY PLAN (GREEDY CAPACITY SCHEDULER) -->
+    <!-- ========================================================================= -->
+    <section id="tab-scheduler" class="view-tab">
+      <div class="hero-header-row">
+        <div>
+          <div class="eyebrow-pill">Greedy Capacity Allocation</div>
+          <h1 class="hero-headline">Personalized Study Schedule</h1>
+          <p class="hero-subtext">Greedy priority-ordered session planning strictly bounded by daily study capacity.</p>
+        </div>
+        <div class="scheduler-header-actions">
+          <div class="schedule-summary-pill" id="scheduler-summary-badge">
+            0.0 Hours Planned Across 7 Days
+          </div>
+          <button type="button" id="btn-export-ics" class="btn-secondary-pill btn-export-ics" onclick="app.exportScheduleIcs()">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export .ics</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive What-If Capacity Simulator Bar -->
+      <div id="what-if-capacity-card" class="bezel-shell whatif-capacity-shell">
+        <div class="bezel-core whatif-capacity-core">
+          <div class="whatif-left-info">
+            <div class="card-eyebrow">What-If Capacity Simulator</div>
+            <div class="whatif-title-row">
+              <h3 class="card-title">Test Daily Study Capacity</h3>
+              <span class="whatif-hours-readout" id="whatif-hours-label">4.0h / day</span>
+            </div>
+            <p class="whatif-helper-text">Preview schedule changes live without overwriting your saved Settings until you apply.</p>
+          </div>
+
+          <div class="whatif-slider-cluster">
+            <input type="range" id="whatif-daily-hours" min="1.0" max="12.0" step="0.5" value="4.0" oninput="app.onWhatIfSliderInput(this.value)">
+            <div class="whatif-scale-labels">
+              <span>1.0h</span>
+              <span>4.0h</span>
+              <span>8.0h</span>
+              <span>12.0h</span>
+            </div>
+          </div>
+
+          <div class="whatif-right-actions">
+            <span class="whatif-infeasible-badge" id="whatif-infeasible-status">0 infeasible tasks at 4.0h/day</span>
+            <div class="whatif-btn-row">
+              <button type="button" id="btn-whatif-reset" class="btn-subtle-pill" onclick="app.resetWhatIfPreview()">Reset Preview</button>
+              <button type="button" id="btn-whatif-apply" class="btn-island-primary whatif-apply-btn" onclick="app.applyWhatIfCapacity()">
+                <span>Apply Capacity</span>
+                <span class="btn-icon-circle">✓</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Infeasible Task Warning Alert (If Any) -->
+      <div id="infeasible-alert-banner" class="infeasible-banner hidden">
+        <div class="infeasible-icon">⚠️</div>
+        <div class="infeasible-content">
+          <h4 class="infeasible-title">Infeasible Task Detected</h4>
+          <p class="infeasible-desc" id="infeasible-desc-text">Certain tasks have workloads that cannot fit within your daily study capacity prior to their deadline.</p>
+        </div>
+      </div>
+
+      <!-- Day-by-Day Timeline Horizon -->
+      <div class="schedule-days-grid" id="schedule-days-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 3: TASKS (DUAL VIEW WORKFLOW) -->
+    <!-- ========================================================================= -->
+    <section id="tab-tasks" class="view-tab">
+      <div class="hero-header-row">
+        <div>
+          <div class="eyebrow-pill">Curated Task Inventory</div>
+          <h1 class="hero-headline">Task Management &amp; Priorities</h1>
+          <p class="hero-subtext">Explore active tasks with live explainable priority scores or review historical completions.</p>
+        </div>
+        <div class="task-view-switch-bezel">
+          <button class="switch-pill active" id="btn-view-pending" onclick="app.setTaskFilterView('pending')">
+            <span>Pending</span>
+            <span class="pill-number" id="tab-badge-pending">0</span>
+          </button>
+          <button class="switch-pill" id="btn-view-completed" onclick="app.setTaskFilterView('completed')">
+            <span>Completed</span>
+            <span class="pill-number" id="tab-badge-completed">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter & Search Island Controls -->
+      <div class="filter-island-bezel">
+        <div class="search-input-wrapper">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="task-search-input" class="search-field" placeholder="Search tasks by title or keyword..." oninput="app.onTaskSearchChange()">
+        </div>
+
+        <div class="filter-select-group">
+          <select id="filter-subject-select" class="dropdown-filter" onchange="app.renderTasks()">
+            <option value="ALL">All Subjects</option>
+          </select>
+
+          <select id="filter-type-select" class="dropdown-filter" onchange="app.renderTasks()">
+            <option value="ALL">All Task Types</option>
+            <option value="Assignment">Assignment</option>
+            <option value="Lab Practical">Lab Practical</option>
+            <option value="Exam">Exam</option>
+            <option value="Exam Preparation">Exam Preparation</option>
+            <option value="Lab Work">Lab Work</option>
+            <option value="Project">Project</option>
+            <option value="Revision">Revision</option>
+          </select>
+
+          <select id="sort-task-select" class="dropdown-filter" onchange="app.renderTasks()">
+            <option value="priority_desc">Priority (High → Low)</option>
+            <option value="deadline_asc">Earliest Deadline</option>
+            <option value="duration_desc">Longest Duration</option>
+            <option value="duration_asc">Shortest Duration</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Tasks Grid Container -->
+      <div class="tasks-grid" id="tasks-list-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 4: SUBJECTS -->
+    <!-- ========================================================================= -->
+    <section id="tab-subjects" class="view-tab">
+      <div class="hero-header-row">
+        <div>
+          <div class="eyebrow-pill">Course Workload Mapping</div>
+          <h1 class="hero-headline">Enrolled Academic Subjects</h1>
+          <p class="hero-subtext">Manage course subjects, color accents, and inspect subject-level completion velocity.</p>
+        </div>
+        <button class="btn-island-primary" onclick="app.openNewSubjectModal()">
+          <span>Add Subject</span>
+          <span class="btn-icon-circle">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </span>
+        </button>
+      </div>
+
+      <div class="subjects-grid" id="subjects-grid-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 5: VISUAL ANALYTICS -->
+    <!-- ========================================================================= -->
+    <section id="tab-analytics" class="view-tab">
+      <div class="hero-header-row">
+        <div>
+          <div class="eyebrow-pill">Data Analytics &amp; Visualization</div>
+          <h1 class="hero-headline">Visual Performance Analytics</h1>
+          <p class="hero-subtext">Exploratory data analytics and statistical visual distributions for academic workloads.</p>
+        </div>
+      </div>
+
+      <!-- Automated AI/Data Insights Strip -->
+      <div class="insights-banner-grid" id="insights-container">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Visual Charts Bento Grid -->
+      <div class="bento-grid charts-bento">
+        <!-- Chart 1: Task Completion Donut -->
+        <div class="bezel-shell bento-col-6">
+          <div class="bezel-core chart-card-core">
+            <div class="chart-header">
+              <div class="card-eyebrow">Task Status Ratio</div>
+              <h3 class="chart-title">Completion Ratio</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+              <canvas id="chart-status-donut" width="400" height="260"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart 2: Deadline Proximity Breakdown -->
+        <div class="bezel-shell bento-col-6">
+          <div class="bezel-core chart-card-core">
+            <div class="chart-header">
+              <div class="card-eyebrow">Temporal Distribution</div>
+              <h3 class="chart-title">Deadline Proximity</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+              <canvas id="chart-deadline-dist" width="400" height="260"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart 3: Subject Workload Stacked Bars -->
+        <div class="bezel-shell bento-col-6">
+          <div class="bezel-core chart-card-core">
+            <div class="chart-header">
+              <div class="card-eyebrow">Workload Allocation</div>
+              <h3 class="chart-title">Tasks by Subject</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+              <canvas id="chart-subject-workload" width="400" height="260"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart 4: Priority Tier Distribution -->
+        <div class="bezel-shell bento-col-6">
+          <div class="bezel-core chart-card-core">
+            <div class="chart-header">
+              <div class="card-eyebrow">Analytical Priority Histogram</div>
+              <h3 class="chart-title">Priority Tier Breakdown</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+              <canvas id="chart-priority-tiers" width="400" height="260"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart 5: Preparation Gap Analysis -->
+        <div class="bezel-shell bento-col-6">
+          <div class="bezel-core chart-card-core">
+            <div class="chart-header">
+              <div class="card-eyebrow">Skill Deficit</div>
+              <h3 class="chart-title">Subject Preparation Gaps</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+              <canvas id="chart-prep-gaps" width="400" height="260"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart 6: Cumulative Completion History -->
+        <div class="bezel-shell bento-col-6">
+          <div class="bezel-core chart-card-core">
+            <div class="chart-header">
+              <div class="card-eyebrow">Historical Velocity</div>
+              <h3 class="chart-title">Cumulative Progress Curve</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+              <canvas id="chart-completion-history" width="400" height="260"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 6: ALGORITHM FORMULATION SIMULATOR -->
+    <!-- ========================================================================= -->
+    <section id="tab-viva" class="view-tab">
+      <div class="hero-header-row">
+        <div>
+          <div class="eyebrow-pill">DAV Methodology</div>
+          <h1 class="hero-headline">Weighted Priority Scoring Algorithm</h1>
+          <p class="hero-subtext">Interactive mathematical formulation simulator and feature sensitivity breakdown.</p>
+        </div>
+      </div>
+
+      <!-- Live Interactive Priority Formula Simulator -->
+      <div class="bezel-shell simulator-bezel">
+        <div class="bezel-core simulator-core">
+          <div class="simulator-intro">
+            <div class="card-eyebrow">Mathematical Formulation (Option A)</div>
+            <div class="formula-equation-container" aria-label="Priority Score = 0.30 U + 0.20 D + 0.20 G + 0.30 P">
+              <span class="formula-token token-target">Priority Score</span>
+              <span class="formula-token token-eq">=</span>
+              <span class="formula-pill pill-u" title="Urgency Component (30% weight)">
+                <span class="pill-weight">0.30</span>
+                <span class="pill-mul">&times;</span>
+                <span class="pill-var">U</span>
+              </span>
+              <span class="formula-token token-op">+</span>
+              <span class="formula-pill pill-d" title="Difficulty Component (20% weight)">
+                <span class="pill-weight">0.20</span>
+                <span class="pill-mul">&times;</span>
+                <span class="pill-var">D</span>
+              </span>
+              <span class="formula-token token-op">+</span>
+              <span class="formula-pill pill-g" title="Preparation Gap (20% weight, G = 100 - Prep)">
+                <span class="pill-weight">0.20</span>
+                <span class="pill-mul">&times;</span>
+                <span class="pill-var">G</span>
+              </span>
+              <span class="formula-token token-op">+</span>
+              <span class="formula-pill pill-p" title="Student Priority (30% weight)">
+                <span class="pill-weight">0.30</span>
+                <span class="pill-mul">&times;</span>
+                <span class="pill-var">P</span>
+              </span>
+            </div>
+            <div class="formula-legend-row">
+              <span class="legend-chip"><span class="legend-dot dot-u"></span><strong>U</strong>: Urgency (0–100)</span>
+              <span class="legend-chip"><span class="legend-dot dot-d"></span><strong>D</strong>: Difficulty Rating</span>
+              <span class="legend-chip"><span class="legend-dot dot-g"></span><strong>G</strong>: Prep Gap (100 &minus; Prep%)</span>
+              <span class="legend-chip"><span class="legend-dot dot-p"></span><strong>P</strong>: Student Priority</span>
+            </div>
+            <p class="formula-caption">Test the deterministic priority score dynamically by adjusting feature inputs below.</p>
+          </div>
+
+          <div class="simulator-split-layout">
+            <div class="sliders-column">
+              <!-- Slider 1: Urgency -->
+              <div class="sim-slider-row">
+                <div class="sim-slider-header">
+                  <span class="sim-feature-name">Urgency Score (U)</span>
+                  <span class="sim-feature-val" id="sim-val-u">90.0</span>
+                </div>
+                <input type="range" id="sim-slider-u" min="0" max="100" step="10" value="90" oninput="app.recalcSimulator()">
+                <div class="sim-scale-labels">
+                  <span>Later (&gt;14d)</span>
+                  <span>Due in 1 Week</span>
+                  <span>Overdue / Today</span>
+                </div>
+              </div>
+
+              <!-- Slider 2: Difficulty -->
+              <div class="sim-slider-row">
+                <div class="sim-slider-header">
+                  <span class="sim-feature-name">Difficulty Rating (1–5) &rarr; D Score</span>
+                  <span class="sim-feature-val" id="sim-val-d">80.0 (Level 4)</span>
+                </div>
+                <input type="range" id="sim-slider-d" min="1" max="5" step="1" value="4" oninput="app.recalcSimulator()">
+                <div class="sim-scale-labels">
+                  <span>1 (Very Easy)</span>
+                  <span>3 (Moderate)</span>
+                  <span>5 (Very Difficult)</span>
+                </div>
+              </div>
+
+              <!-- Slider 3: Preparation Level -->
+              <div class="sim-slider-row">
+                <div class="sim-slider-header">
+                  <span class="sim-feature-name">Preparation Level (%) &rarr; Gap (G = 100 - Prep)</span>
+                  <span class="sim-feature-val" id="sim-val-g">60.0 (Prep: 40%)</span>
+                </div>
+                <input type="range" id="sim-slider-prep" min="0" max="100" step="5" value="40" oninput="app.recalcSimulator()">
+                <div class="sim-scale-labels">
+                  <span>0% (High Deficit)</span>
+                  <span>50%</span>
+                  <span>100% (Mastered)</span>
+                </div>
+              </div>
+
+              <!-- Slider 4: Personal Priority -->
+              <div class="sim-slider-row">
+                <div class="sim-slider-header">
+                  <span class="sim-feature-name">Student Priority (1–5) &rarr; P Score</span>
+                  <span class="sim-feature-val" id="sim-val-p">80.0 (Level 4)</span>
+                </div>
+                <input type="range" id="sim-slider-p" min="1" max="5" step="1" value="4" oninput="app.recalcSimulator()">
+                <div class="sim-scale-labels">
+                  <span>1 (Low)</span>
+                  <span>3 (Normal)</span>
+                  <span>5 (Critical)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Result Score Readout Card -->
+            <div class="sim-result-card">
+              <div class="result-score-circle">
+                <span class="result-number" id="sim-result-score">79.0</span>
+                <span class="result-tier-pill" id="sim-result-tier">High Priority</span>
+              </div>
+              <div class="result-breakdown-list">
+                <div class="breakdown-item">
+                  <span>Urgency Component (0.30 &times; U)</span>
+                  <strong id="sim-part-u">27.0</strong>
+                </div>
+                <div class="breakdown-item">
+                  <span>Difficulty Component (0.20 &times; D)</span>
+                  <strong id="sim-part-d">16.0</strong>
+                </div>
+                <div class="breakdown-item">
+                  <span>Preparation Gap (0.20 &times; G)</span>
+                  <strong id="sim-part-g">12.0</strong>
+                </div>
+                <div class="breakdown-item">
+                  <span>Student Priority (0.30 &times; P)</span>
+                  <strong id="sim-part-p">24.0</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- ========================================================================= -->
+    <!-- TAB 7: STUDYSPRINT AI (PERSONAL STUDY ASSISTANT CHATBOT) -->
+    <!-- ========================================================================= -->
+    <section id="tab-chat" class="view-tab">
+      <div class="hero-header-row">
+        <div>
+          <div class="eyebrow-pill">
+            <span class="pulse-dot"></span>
+            <span>StudySprint AI &bull; Academic Intelligence</span>
+          </div>
+          <h1 class="hero-headline">StudySprint AI — Personal Study Assistant</h1>
+          <p class="hero-subtext">Context-aware academic copilot with preserved conversational memory, live workspace synchronization, and Option A schedule optimization.</p>
+        </div>
+        <div class="quick-status-cluster">
+          <div class="status-chip">
+            <span class="chip-label">AI Engine</span>
+            <span class="chip-val" id="full-chat-model-label">qwen/qwen3.8-27b</span>
+          </div>
+          <div class="status-chip">
+            <span class="chip-label">Memory</span>
+            <span class="chip-val" style="color: var(--accent-emerald);">Preserved</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bento-grid chat-page-bento">
+        <!-- Sidebar Controls (col-4) -->
+        <div class="bezel-shell bento-col-4">
+          <div class="bezel-core chat-sidebar-core">
+            <div class="sidebar-block">
+              <div class="card-eyebrow">Copilot Intelligence</div>
+              <div class="copilot-telemetry-box">
+                <div class="telemetry-row">
+                  <span class="telemetry-label">Status</span>
+                  <span class="telemetry-val text-emerald"><span class="pulse-dot-inline"></span> Active &bull; Backend Connected</span>
+                </div>
+                <div class="telemetry-row">
+                  <span class="telemetry-label">Algorithm</span>
+                  <span class="telemetry-val">Option A (0.3U+0.2D+0.2G+0.3P)</span>
+                </div>
+                <div class="telemetry-row">
+                  <span class="telemetry-label">Workspace</span>
+                  <span class="telemetry-val text-sky">Live Task Context Synced</span>
+                </div>
+                <div class="telemetry-row">
+                  <span class="telemetry-label">Memory</span>
+                  <span class="telemetry-val">Session JSON Persisted</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="sidebar-block">
+              <div class="card-eyebrow">Model Selection</div>
+              <select id="chat-model-select" class="dropdown-filter" style="width: 100%;" onchange="app.setChatModel(this.value)">
+                <option value="qwen/qwen3.8-27b" selected>Qwen 3.8 27B (Groq Fast &amp; Accurate - Recommended)</option>
+                <option value="openai/gpt-oss-120b">GPT OSS 120B (Groq High Capacity)</option>
+                <option value="openai/gpt-oss-20b">GPT OSS 20B (Groq Fast)</option>
+                <option value="llama-3.3-70b-versatile">LLaMA 3.3 70B Versatile</option>
+              </select>
+            </div>
+
+            <div class="sidebar-block">
+              <div class="card-eyebrow">Suggested Academic Inquiries</div>
+              <div class="prompt-chips-column">
+                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('What should I study today?')">
+                  <span class="chip-icon">📅</span>
+                  <span>What should I study today?</span>
+                </button>
+                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('Which deadlines are coming up?')">
+                  <span class="chip-icon">⏳</span>
+                  <span>Which deadlines are coming up?</span>
+                </button>
+                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('Which subject needs the most attention?')">
+                  <span class="chip-icon">🎯</span>
+                  <span>Which subject needs the most attention?</span>
+                </button>
+                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('Help me plan my next 2 hours.')">
+                  <span class="chip-icon">⏱️</span>
+                  <span>Help me plan my next 2 hours.</span>
+                </button>
+                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('Explain my study progress.')">
+                  <span class="chip-icon">📊</span>
+                  <span>Explain my study progress.</span>
+                </button>
+                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('I feel overwhelmed by my pending tasks. What should I do first?')">
+                  <span class="chip-icon">💡</span>
+                  <span>I feel overwhelmed by my pending tasks. What should I do first?</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="sidebar-block bottom-actions">
+              <button class="btn-danger-pill" style="width: 100%; justify-content: center;" onclick="app.clearChatHistory()">
+                <span>Clear Conversation Memory</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Full Chat Container (col-8) -->
+        <div class="bezel-shell bento-col-8">
+          <div class="bezel-core chat-main-core">
+            <div class="chat-stream-box" id="full-chat-stream">
+              <!-- Rendered messages -->
+            </div>
+
+            <div class="chat-input-bezel">
+              <textarea id="full-chat-input" class="chat-textarea" placeholder="Ask StudySprint AI about your workload, priorities, schedule, or course concepts..." rows="2" onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); app.sendChatMessage('full'); }"></textarea>
+              <div class="chat-input-actions">
+                <span class="chat-memory-hint">🧠 Persistent memory active &bull; Live workspace synced</span>
+                <button class="btn-island-primary chat-send-btn" onclick="app.sendChatMessage('full')">
+                  <span>Send</span>
+                  <span class="btn-icon-circle">↗</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 8: SETTINGS & DATA -->
+    <!-- ========================================================================= -->
+    <section id="tab-settings" class="view-tab">
+      <div class="hero-header-row">
+        <div>
+          <div class="eyebrow-pill">Preferences &amp; Persistence</div>
+          <h1 class="hero-headline">Settings &amp; Workload Parameters</h1>
+          <p class="hero-subtext">Configure daily study hours, scheduling horizon, and manage local CSV persistence.</p>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="bezel-shell bento-col-6">
+          <div class="bezel-core settings-form-core">
+            <h3 class="settings-group-title">Study Capacity Limits</h3>
+            
+            <div class="form-group">
+              <label for="setting-daily-hours" class="form-label">
+                Daily Study Capacity (Hours / Day)
+                <span class="label-val" id="setting-hours-preview">4.0 hrs</span>
+              </label>
+              <input type="range" id="setting-daily-hours" min="1.0" max="12.0" step="0.5" value="4.0" oninput="document.getElementById('setting-hours-preview').innerText = parseFloat(this.value).toFixed(1) + ' hrs'; app.markSettingsDirty();">
+              <span class="input-helper">The greedy scheduler never exceeds this study limit on any given day.</span>
+            </div>
+
+            <div class="form-group">
+              <label for="setting-horizon" class="form-label">
+                Planning Horizon (Days)
+                <span class="label-val" id="setting-horizon-preview">7 days</span>
+              </label>
+              <input type="range" id="setting-horizon" min="3" max="30" step="1" value="7" oninput="document.getElementById('setting-horizon-preview').innerText = this.value + ' days'; app.markSettingsDirty();">
+              <span class="input-helper">Number of forward calendar days to generate study sessions for.</span>
+            </div>
+
+            <div class="form-group">
+              <label for="setting-semester" class="form-label">Semester &amp; Program Label</label>
+              <input type="text" id="setting-semester" class="form-input" placeholder="e.g. Semester 4 - B.Tech CSE" oninput="app.markSettingsDirty()">
+            </div>
+
+            <button class="btn-island-primary" onclick="app.saveSettings()">
+              <span>Save Settings</span>
+              <span class="btn-icon-circle">✓</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bezel-shell bento-col-6">
+          <div class="bezel-core settings-form-core">
+            <h3 class="settings-group-title">Dataset &amp; Persistence Controls</h3>
+            <p class="settings-desc">StudySprint persists all tasks and subjects locally in lightweight atomic CSV files (`subjects.csv` and `study_tasks.csv`).</p>
+
+            <div class="data-actions-stack">
+              <div class="data-action-row">
+                <div>
+                  <h4 class="action-heading">Seed Comprehensive Demo Dataset</h4>
+                  <p class="action-text">Populates 5 academic subjects and 16 diverse assignments, exams, and projects.</p>
+                </div>
+                <button class="btn-secondary-pill" onclick="app.seedSampleData()">Seed Data</button>
+              </div>
+
+              <div class="data-action-row danger-row">
+                <div>
+                  <h4 class="action-heading">Reset Workspace to Empty</h4>
+                  <p class="action-text">Clears all subjects and task records. (Cannot be undone without re-seeding).</p>
+                </div>
+                <button class="btn-danger-pill" onclick="app.resetWorkspace()">Reset Data</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Classroom Auto-Sync Settings Card (12-column full width row below) -->
+        <div class="bezel-shell bento-col-12" id="classroom-settings-card">
+          <div class="bezel-core settings-form-core classroom-settings-core">
+            <div class="classroom-settings-header">
+              <div>
+                <div class="card-eyebrow">Automated Academic Ingestion</div>
+                <h3 class="settings-group-title" style="margin-bottom: 4px;">Google Classroom Auto-Sync</h3>
+                <p class="settings-desc" style="margin-bottom: 0;">Persistent 1-time browser login with automatic background assignment syncing, deduplication, and subject mapping.</p>
+              </div>
+              <div class="classroom-settings-status-box">
+                <span class="classroom-status-summary" id="classroom-settings-status">Not Connected</span>
+                <span class="classroom-last-sync-meta" id="classroom-settings-meta">Connect once to enable background syncing.</span>
+              </div>
+            </div>
+
+            <div id="classroom-playwright-hint" class="classroom-playwright-hint hidden">
+              <span class="hint-badge">Setup Hint</span>
+              <code id="classroom-playwright-hint-code">playwright install chromium</code>
+            </div>
+
+            <div class="classroom-settings-columns">
+              <div class="classroom-controls-col">
+                <div class="classroom-toggle-row">
+                  <div>
+                    <div class="toggle-label">Enable Background Auto-Sync</div>
+                    <div class="toggle-sub">Automatically fetch pending and missing assignments on startup and on schedule.</div>
+                  </div>
+                  <label class="obsidian-switch">
+                    <input type="checkbox" id="setting-classroom-auto-sync" checked onchange="app.markSettingsDirty()">
+                    <span class="obsidian-slider"></span>
+                  </label>
+                </div>
+
+                <div class="classroom-toggle-row">
+                  <div>
+                    <div class="toggle-label">Sync Interval</div>
+                    <div class="toggle-sub">How often the background daemon checks Google Classroom.</div>
+                  </div>
+                  <select id="setting-classroom-interval" class="dropdown-filter" onchange="app.markSettingsDirty()">
+                    <option value="5">Every 5 mins</option>
+                    <option value="15" selected>Every 15 mins</option>
+                    <option value="30">Every 30 mins</option>
+                    <option value="60">Every 60 mins</option>
+                  </select>
+                </div>
+
+                <div class="classroom-toggle-row">
+                  <div>
+                    <div class="toggle-label">Auto-Complete Submitted Work</div>
+                    <div class="toggle-sub">Mark Classroom tasks completed when turned in (only on verified scrapes).</div>
+                  </div>
+                  <label class="obsidian-switch">
+                    <input type="checkbox" id="setting-classroom-auto-complete" checked onchange="app.markSettingsDirty()">
+                    <span class="obsidian-slider"></span>
+                  </label>
+                </div>
+
+                <div class="classroom-toggle-row">
+                  <div>
+                    <div class="toggle-label">AI Workload Estimation</div>
+                    <div class="toggle-sub">Use server-side AI estimation for new Classroom assignment difficulty and hours.</div>
+                  </div>
+                  <label class="obsidian-switch">
+                    <input type="checkbox" id="setting-classroom-ai-estimate" checked onchange="app.markSettingsDirty()">
+                    <span class="obsidian-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="classroom-mapping-col">
+                <div class="mapping-header-row">
+                  <div>
+                    <div class="toggle-label">Course-to-Subject Mapping</div>
+                    <div class="toggle-sub">Map Google Classroom course names to existing StudySprint subjects.</div>
+                  </div>
+                  <button type="button" class="btn-secondary-pill" onclick="app.addClassroomMappingRow()">+ Add Mapping</button>
+                </div>
+                <div id="classroom-subject-map-list" class="classroom-subject-map-list">
+                  <!-- Rendered dynamically -->
+                </div>
+              </div>
+            </div>
+
+            <div class="classroom-settings-actions">
+              <div class="classroom-action-left">
+                <button type="button" id="btn-classroom-connect-sync" class="btn-secondary-pill" onclick="app.handleClassroomSettingsPrimaryAction()">Connect Google Classroom</button>
+                <button type="button" id="btn-classroom-disconnect" class="btn-danger-pill hidden" onclick="app.disconnectClassroom()">Disconnect</button>
+              </div>
+              <button type="button" id="btn-save-classroom-settings" class="btn-island-primary" onclick="app.saveClassroomSettings()">
+                <span>Save Classroom Settings</span>
+                <span class="btn-icon-circle">✓</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: ADD / EDIT TASK -->
+  <!-- ========================================================================= -->
+  <div id="modal-task" class="modal-backdrop hidden" onclick="if(event.target === this) app.closeTaskModal()">
+    <div class="bezel-shell modal-shell">
+      <div class="bezel-core modal-core">
+        <div class="modal-header">
+          <div>
+            <div class="card-eyebrow" id="modal-task-eyebrow">Task Configuration</div>
+            <h2 class="modal-title" id="modal-task-title">Add New Study Task</h2>
+          </div>
+          <button class="modal-close-btn" onclick="app.closeTaskModal()">&times;</button>
+        </div>
+
+        <form id="task-form" onsubmit="event.preventDefault(); app.submitTaskForm();">
+          <input type="hidden" id="form-task-id">
+
+          <div class="form-group">
+            <label for="form-task-title" class="form-label">Task Title *</label>
+            <input type="text" id="form-task-title" class="form-input" placeholder="e.g. End-Term Revision: Graph Algorithms" required>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="form-task-subject" class="form-label">Subject *</label>
+              <select id="form-task-subject" class="form-input" required></select>
+            </div>
+            <div class="form-group">
+              <label for="form-task-type" class="form-label">Task Type *</label>
+              <select id="form-task-type" class="form-input">
+                <option value="Assignment">Assignment</option>
+                <option value="Lab Practical">Lab Practical</option>
+                <option value="Exam">Exam</option>
+                <option value="Exam Preparation">Exam Preparation</option>
+                <option value="Lab Work">Lab Work</option>
+                <option value="Project">Project</option>
+                <option value="Revision">Revision</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="form-task-deadline" class="form-label">Deadline Date *</label>
+              <input type="date" id="form-task-deadline" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label for="form-task-hours" class="form-label">Estimated Duration (Hours) *</label>
+              <input type="number" id="form-task-hours" class="form-input" min="0.5" max="40" step="0.5" value="2.0" required>
+            </div>
+          </div>
+
+          <div class="sliders-bezel-box">
+            <div class="sim-slider-row">
+              <div class="sim-slider-header">
+                <span class="sim-feature-name">Task Difficulty</span>
+                <span class="sim-feature-val" id="form-diff-val">3 - Moderate</span>
+              </div>
+              <input type="range" id="form-task-difficulty" min="1" max="5" step="1" value="3" oninput="app.updateTaskFormSliders()">
+            </div>
+
+            <div class="sim-slider-row">
+              <div class="sim-slider-header">
+                <span class="sim-feature-name">Preparation Level (%)</span>
+                <span class="sim-feature-val" id="form-prep-val">50%</span>
+              </div>
+              <input type="range" id="form-task-prep" min="0" max="100" step="5" value="50" oninput="app.updateTaskFormSliders()">
+            </div>
+
+            <div class="sim-slider-row">
+              <div class="sim-slider-header">
+                <span class="sim-feature-name">Student Personal Priority</span>
+                <span class="sim-feature-val" id="form-priority-val">3 - Normal</span>
+              </div>
+              <input type="range" id="form-task-priority" min="1" max="5" step="1" value="3" oninput="app.updateTaskFormSliders()">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="form-task-desc" class="form-label">Description / Topics</label>
+            <textarea id="form-task-desc" class="form-input form-textarea" rows="2" placeholder="Optional notes, syllabus chapters, or deliverables..."></textarea>
+          </div>
+
+          <div class="modal-footer-row">
+            <button type="button" class="btn-subtle-pill" onclick="app.closeTaskModal()">Cancel</button>
+            <button type="submit" class="btn-island-primary">
+              <span id="form-task-submit-label">Create Task</span>
+              <span class="btn-icon-circle">✓</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: ADD / EDIT SUBJECT -->
+  <!-- ========================================================================= -->
+  <div id="modal-subject" class="modal-backdrop hidden" onclick="if(event.target === this) app.closeSubjectModal()">
+    <div class="bezel-shell modal-shell">
+      <div class="bezel-core modal-core">
+        <div class="modal-header">
+          <div>
+            <div class="card-eyebrow">Subject Details</div>
+            <h2 class="modal-title" id="modal-subject-title">Add Course Subject</h2>
+          </div>
+          <button class="modal-close-btn" onclick="app.closeSubjectModal()">&times;</button>
+        </div>
+
+        <form id="subject-form" onsubmit="event.preventDefault(); app.submitSubjectForm();">
+          <input type="hidden" id="form-sub-id">
+
+          <div class="form-group">
+            <label for="form-sub-name" class="form-label">Subject Name *</label>
+            <input type="text" id="form-sub-name" class="form-input" placeholder="e.g. Distributed Operating Systems" required>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="form-sub-color" class="form-label">Color Accent</label>
+              <input type="color" id="form-sub-color" class="form-color-picker" value="#3B82F6">
+            </div>
+            <div class="form-group">
+              <label for="form-sub-icon" class="form-label">Icon / Emoji</label>
+              <input type="text" id="form-sub-icon" class="form-input" value="📚" maxlength="4">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="form-sub-desc" class="form-label">Description / Syllabus</label>
+            <textarea id="form-sub-desc" class="form-input form-textarea" rows="2" placeholder="Course syllabus overview..."></textarea>
+          </div>
+
+          <div class="modal-footer-row">
+            <button type="button" class="btn-subtle-pill" onclick="app.closeSubjectModal()">Cancel</button>
+            <button type="submit" class="btn-island-primary">
+              <span id="form-sub-submit-label">Save Subject</span>
+              <span class="btn-icon-circle">✓</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: WHY THIS SCORE? (EXPLANATION POPOVER) -->
+  <!-- ========================================================================= -->
+  <div id="modal-score-explain" class="modal-backdrop hidden" onclick="if(event.target === this) app.closeScoreExplainModal()">
+    <div class="bezel-shell modal-shell score-explain-shell">
+      <div class="bezel-core modal-core">
+        <div class="modal-header">
+          <div>
+            <div class="card-eyebrow">Explainable Decision Intelligence</div>
+            <h2 class="modal-title" id="explain-task-title">Score Breakdown</h2>
+          </div>
+          <button class="modal-close-btn" onclick="app.closeScoreExplainModal()">&times;</button>
+        </div>
+
+        <div class="explain-content-box">
+          <div class="explain-score-pill-row">
+            <div class="explain-final-badge">
+              <span class="badge-num" id="explain-score-val">0.0</span>
+              <span class="badge-tag">Overall Priority Score</span>
+            </div>
+            <div class="explain-tier-tag" id="explain-tier-badge">High Priority</div>
+          </div>
+
+          <div class="explain-formula-visual">
+            <div class="formula-chip">
+              <span class="f-weight">30%</span>
+              <span class="f-label">Urgency</span>
+              <span class="f-val" id="explain-u-val">100.0</span>
+            </div>
+            <span class="f-plus">+</span>
+            <div class="formula-chip">
+              <span class="f-weight">20%</span>
+              <span class="f-label">Difficulty</span>
+              <span class="f-val" id="explain-d-val">80.0</span>
+            </div>
+            <span class="f-plus">+</span>
+            <div class="formula-chip">
+              <span class="f-weight">20%</span>
+              <span class="f-label">Prep Gap</span>
+              <span class="f-val" id="explain-g-val">70.0</span>
+            </div>
+            <span class="f-plus">+</span>
+            <div class="formula-chip">
+              <span class="f-weight">30%</span>
+              <span class="f-label">Priority</span>
+              <span class="f-val" id="explain-p-val">80.0</span>
+            </div>
+          </div>
+
+          <div class="explain-narrative-card">
+            <h4 class="narrative-heading">Analytical Rationale</h4>
+            <p class="narrative-text" id="explain-narrative-text">Loading explanation...</p>
+          </div>
+        </div>
+
+        <div class="modal-footer-row">
+          <button type="button" class="btn-island-primary" onclick="app.closeScoreExplainModal()">
+            <span>Understood</span>
+            <span class="btn-icon-circle">✓</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- FLOATING CHATBOT WIDGET: STUDYSPRINT AI (AVAILABLE ON EVERY PAGE) -->
+  <!-- ========================================================================= -->
+  <button id="floating-chat-trigger" class="floating-chat-trigger" aria-label="Open StudySprint AI" onclick="app.toggleFloatingChat()">
+    <div class="bot-glow-ring"></div>
+    <div class="bot-trigger-content">
+      <span class="bot-sparkle-icon">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z"/><path d="M19 17L19.8 19L22 19.8L19.8 20.6L19 22.8L18.2 20.6L16 19.8L18.2 19L19 17Z"/></svg>
+      </span>
+      <span class="bot-trigger-label">StudySprint AI</span>
+    </div>
+    <span class="bot-pulse-badge"></span>
+  </button>
+
+  <div id="floating-chat-drawer" class="bezel-shell floating-chat-drawer hidden">
+    <div class="bezel-core floating-chat-core">
+      <div class="floating-chat-header">
+        <div class="chat-header-identity">
+          <div class="bot-avatar-circle">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z"/><path d="M19 17L19.8 19L22 19.8L19.8 20.6L19 22.8L18.2 20.6L16 19.8L18.2 19L19 17Z"/></svg>
+          </div>
+          <div>
+            <div class="chat-header-title">StudySprint AI</div>
+            <div class="chat-header-status">
+              <span class="status-micro-dot"></span>
+              <span>Personal Study Assistant</span>
+            </div>
+          </div>
+        </div>
+        <div class="chat-header-actions">
+          <button class="chat-icon-btn" id="drawer-size-toggle-btn" title="Expand Workspace" onclick="app.toggleDrawerSize()">
+            <svg id="drawer-size-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+          <button class="chat-icon-btn" title="Open Full Page Tab" onclick="app.switchTab('chat'); app.closeFloatingChat();">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+          </button>
+          <button class="chat-icon-btn" title="Clear Memory" onclick="app.clearChatHistory()">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+          </button>
+          <button class="chat-icon-btn" id="floating-chat-close-btn" title="Close" onclick="event.stopPropagation(); app.closeFloatingChat();">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="floating-chat-stream" id="floating-chat-stream">
+        <!-- Rendered messages -->
+      </div>
+
+      <div class="floating-chat-footer">
+        <div class="floating-input-row">
+          <input type="text" id="floating-chat-input" class="floating-text-input" placeholder="Ask StudySprint AI anything..." onkeydown="if(event.key === 'Enter') { event.preventDefault(); app.sendChatMessage('floating'); }">
+          <button class="btn-send-mini" title="Send Message" onclick="app.sendChatMessage('floating')">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- FLOATING LIVE FOCUS TIMER (POMODORO) LINKED TO TASKS                      -->
+  <!-- ========================================================================= -->
+  <aside id="focus-timer-widget" class="bezel-shell focus-timer-widget hidden" aria-label="Live Focus Timer">
+    <div class="bezel-core focus-timer-core">
+      <div class="focus-timer-header">
+        <div class="focus-timer-identity">
+          <span class="focus-live-dot" id="focus-live-dot"></span>
+          <div>
+            <div class="focus-eyebrow" id="focus-task-subject">Focus Session</div>
+            <div class="focus-task-title" id="focus-task-title">Select a task</div>
+          </div>
+        </div>
+        <button type="button" class="chat-icon-btn" id="focus-close-btn" title="Close Focus Timer" onclick="app.closeFocusTimer()">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="focus-timer-display-row">
+        <div class="focus-countdown" id="focus-countdown-display">25:00</div>
+        <div class="focus-remaining-meta" id="focus-task-remaining">0.0h left</div>
+      </div>
+
+      <div class="focus-presets-row">
+        <button type="button" class="focus-preset-pill active" id="focus-preset-25" onclick="app.setFocusPreset(25)">25m</button>
+        <button type="button" class="focus-preset-pill" id="focus-preset-50" onclick="app.setFocusPreset(50)">50m</button>
+        <div class="focus-custom-wrap">
+          <input type="number" id="focus-custom-minutes" class="focus-custom-input" min="1" max="180" value="25" aria-label="Custom focus minutes" onchange="app.onFocusCustomChange(this.value)">
+          <span class="focus-custom-unit">min</span>
+        </div>
+      </div>
+
+      <div id="focus-timer-hint" class="focus-timer-hint hidden"></div>
+
+      <div class="focus-controls-row">
+        <button type="button" id="focus-start-pause-btn" class="btn-island-primary focus-start-btn" onclick="app.toggleFocusTimer()">
+          <span id="focus-start-pause-label">Start</span>
+          <span class="btn-icon-circle">▶</span>
+        </button>
+        <button type="button" id="focus-log-stop-btn" class="btn-secondary-pill focus-log-btn" onclick="app.logAndStopFocusTimer(false)">Log &amp; Stop</button>
+        <button type="button" id="focus-reset-btn" class="btn-subtle-pill" onclick="app.resetFocusTimer()">Reset</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Main Application Script -->
+  <script src="/js/app.js"></script>
+</body>
+</html>

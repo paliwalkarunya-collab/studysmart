@@ -1,0 +1,19 @@
+{
+  "daily_study_hours": 5.0,
+  "preferred_days": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+  ],
+  "planning_horizon_days": 7,
+  "default_task_duration": 2.0,
+  "semester": "Semester 4",
+  "exam_period": "End-Term Exams 2026",
+  "onboarding_completed": true,
+  "groq_api_key": "",
+  "chat_model": "llama-3.3-70b-versatile"
+}
