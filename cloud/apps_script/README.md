@@ -1,29 +1,37 @@
-# StudySprint Google Apps Script Cloud Sync
+# StudySprint Cloud Sync, On-Demand AI Docs Solver & Web Push Setup
 
-Standalone Google Apps Script (`V8` runtime) that fetches pending Google Classroom coursework (with automatic Gmail fallback), drafts AI study/solution docs into Google Drive via Gemini + Groq waterfall, upserts subjects and tasks into Supabase, and optionally sends Telegram alerts.
+Standalone Google Apps Script (`V8` runtime) paired with Cloudflare Pages Functions (`/api/solve`, `/api/push`) and Supabase.
 
-## 1. Create the Apps Script Project
-1. Open [script.google.com](https://script.google.com) and click **New project**.
-2. Replace the contents of `Code.gs` with [Code.gs](./Code.gs).
-3. In the left sidebar, click **Services (+)** and add **Google Classroom API** (identifier `Classroom`).
+## 1. Supabase Database Migration
+- Fresh install: run [supabase_schema.sql](../supabase_schema.sql) in the Supabase SQL Editor.
+- Existing database upgrade: run [supabase_push_migration.sql](../supabase_push_migration.sql) in the Supabase SQL Editor.
 
-## 2. Configure Script Properties
-Go to **Project Settings → Script Properties** and add:
+## 2. Google Apps Script Project
+1. Open [script.google.com](https://script.google.com) and replace `Code.gs` with [Code.gs](./Code.gs).
+2. In **Services (+)**, add **Google Classroom API** (`Classroom`).
+3. Under **Project Settings → Script Properties**, set:
 
 | Property | Required | Notes |
 | --- | --- | --- |
 | `SUPABASE_URL` | Yes | e.g. `https://<project-id>.supabase.co` |
-| `SUPABASE_SECRET_KEY` | Yes | Supports both `sb_secret_...` and legacy `eyJ...` `service_role` JWT |
+| `SUPABASE_SECRET_KEY` | Yes | `sb_secret_...` or legacy `service_role` JWT |
 | `SUPABASE_USER_ID` | Yes | Target Supabase user UUID |
-| `GEMINI_API_KEY` | Recommended | Google AI Studio key for `gemini-3.8-flash` / `gemini-3.5-flash-lite` |
-| `GROQ_API_KEY` | Optional | Text-only fallback using `openai/gpt-oss-120b` |
-| `TELEGRAM_BOT_TOKEN` | Optional | Bot token for per-assignment alerts |
-| `TELEGRAM_CHAT_ID` | Optional | Target chat/user ID for Telegram alerts |
+| `GEMINI_API_KEY` | Yes (for Solve) | Google AI Studio key for `gemini-3.8-flash` / `gemini-3.5-flash-lite` |
+| `GROQ_API_KEY` | Optional | Fallback model (`openai/gpt-oss-120b`) |
+| `SOLVE_WEBHOOK_SECRET` | Yes (for Solve) | Shared secret verified by `doPost(e)` |
+| `PUSH_ENDPOINT_URL` | Optional | e.g. `https://<your-pages-domain>/api/push` |
+| `PUSH_WEBHOOK_SECRET` | Optional | Shared secret sent as `X-Push-Secret` |
+| `APP_BASE_URL` | Optional | Public PWA URL for notification click deep links |
+| `USER_CONTEXT` | Optional | Course abbreviation context for Gemini |
 | `DRIVE_ROOT_FOLDER_NAME` | Optional | Defaults to `StudySprint Solutions` |
+| `MAX_ASSIGNMENT_AGE_DAYS` | Optional | Defaults to `30` |
 
-> **Note:** If `sb_secret_...` returns HTTP `401` due to `UrlFetchApp` User-Agent filtering, switch `SUPABASE_SECRET_KEY` to your project's legacy `service_role` JWT key.
+## 3. Deploy Apps Script Web App (`doPost` Solver)
+1. Click **Deploy → New deployment → Web app**.
+2. Set **Execute as**: `Me`, **Who has access**: `Anyone`.
+3. Copy the `/exec` URL and add both `APPS_SCRIPT_SOLVE_URL` and `SOLVE_WEBHOOK_SECRET` to **Cloudflare Pages → Settings → Environment variables**.
+4. Also add `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `PUSH_WEBHOOK_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (`mailto:...`) to Cloudflare Pages, and set `VAPID_PUBLIC_KEY` in `web/js/config.js`.
 
-## 3. Test & Enable Hourly Sync
-1. In the Apps Script editor, select **`testSingleRun`** and click **Run** (grant Classroom, Gmail, Drive, Docs, and external URL permissions on the first run).
-2. Check **Execution log** for `fetched`, `added`, and `skipped` counts, and confirm the drafted doc appears under **Google Drive → StudySprint Solutions**.
-3. Select **`installHourlyTrigger`** and click **Run** once to schedule `runHourlySync()` every hour automatically.
+## 4. Test & Schedule Sync
+1. Run `testSingleRun` in Apps Script (`runHourlySync()` syncs assignments only without calling Gemini automatically).
+2. Run `installHourlyTrigger` once to schedule automatic hourly sync + 24-hour deadline Web Push alerts.

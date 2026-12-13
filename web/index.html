@@ -671,6 +671,37 @@
             </div>
           </div>
         </div>
+
+        <!-- Push Notifications Card (Cloud Mode PWA) -->
+        <div class="bezel-shell bento-col-12 hidden" id="push-settings-card">
+          <div class="bezel-core settings-form-core classroom-settings-core">
+            <div class="classroom-settings-header">
+              <div>
+                <div class="card-eyebrow">Real-Time Device Alerts (Android + Windows)</div>
+                <h3 class="settings-group-title" style="margin-bottom: 4px;">Push Notifications</h3>
+                <p class="settings-desc" style="margin-bottom: 0;">Get notified automatically when new Classroom assignments arrive or tasks are due within 24 hours.</p>
+              </div>
+              <div class="classroom-settings-status-box">
+                <span class="classroom-status-summary" id="push-settings-status">Checking...</span>
+                <span class="classroom-last-sync-meta" id="push-settings-meta">Web Push subscription status for this device.</span>
+              </div>
+            </div>
+
+            <div id="push-vapid-hint" class="classroom-playwright-hint hidden">
+              <span class="hint-badge">Notice</span>
+              <span id="push-vapid-hint-text">Configure VAPID_PUBLIC_KEY in web/js/config.js to activate device push alerts.</span>
+            </div>
+
+            <div class="classroom-settings-actions">
+              <div class="classroom-action-left">
+                <button type="button" id="btn-push-toggle" class="btn-island-primary" onclick="app.togglePushNotifications()">
+                  <span id="btn-push-toggle-label">Enable Push Alerts</span>
+                </button>
+                <button type="button" id="btn-push-test" class="btn-secondary-pill" onclick="app.sendTestPushNotification()" disabled>Send Test Alert</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -882,6 +913,32 @@
             <span class="btn-icon-circle">✓</span>
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: TASK DETAIL & ON-DEMAND AI SOLVE -->
+  <!-- ========================================================================= -->
+  <div id="modal-task-detail" class="modal-backdrop hidden" onclick="if(event.target === this) app.closeTaskDetailModal()">
+    <div class="bezel-shell modal-shell" style="max-width: 620px;">
+      <div class="bezel-core modal-core">
+        <div class="modal-header">
+          <div>
+            <div class="card-eyebrow" id="detail-subject-badge">Coursework Details</div>
+            <h2 class="modal-title" id="detail-task-title">Assignment</h2>
+          </div>
+          <button type="button" class="modal-close-btn" onclick="app.closeTaskDetailModal()">&times;</button>
+        </div>
+
+        <div class="task-top-badges" id="detail-task-badges" style="margin-bottom: 14px;"></div>
+
+        <div class="explain-narrative-card" style="margin-bottom: 18px;">
+          <h4 class="narrative-heading">Instructions &amp; Topics</h4>
+          <p class="narrative-text detail-desc-text" id="detail-task-desc">No additional instructions provided.</p>
+        </div>
+
+        <div class="detail-modal-actions" id="detail-task-actions"></div>
       </div>
     </div>
   </div>

@@ -38,6 +38,8 @@ class StudySprintApp {
       classroomBannerDismissed: false,
       settingsDirty: false,
       classroomSubjectMapDraft: [],
+      solvingTaskIds: new Set(),
+      detailTaskId: null,
       whatIfHours: null,
       whatIfPlan: null,
       whatIfDebounceTimer: null,
@@ -76,6 +78,7 @@ class StudySprintApp {
     this.syncCloudAuthUi();
     this.adaptCloudModeUi();
     await this.fetchData();
+    this.handleUrlDeepLink();
     this.setupDateDisplay();
     this.bindEvents();
     await this.fetchChatHistory();
@@ -85,6 +88,27 @@ class StudySprintApp {
       if (modelSelect) modelSelect.value = this.state.chat_model;
     }
     this.startClassroomPolling();
+    if (this.client && this.client.isCloudMode()) {
+      await this.renderPushSettings();
+    }
+  }
+
+  handleUrlDeepLink() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      const taskId = params.get('taskId');
+      if (tab && ['dashboard', 'tasks', 'scheduler', 'subjects', 'chat', 'settings'].includes(tab)) {
+        this.switchTab(tab);
+      }
+      if (taskId) {
+        const matched = (this.state.tasks || []).find(t => t.task_id === taskId);
+        if (matched) {
+          if (!tab) this.switchTab('tasks');
+          this.openTaskDetailModal(taskId);
+        }
+      }
+    } catch (_) {}
   }
 
   initTheme() {
@@ -230,6 +254,7 @@ class StudySprintApp {
         this.closeTaskModal();
         this.closeSubjectModal();
         this.closeScoreExplainModal();
+        this.closeTaskDetailModal();
         this.closeCloudAuthModal();
       }
     });
@@ -749,10 +774,7 @@ class StudySprintApp {
     const classroomActionBtn = safeClassroomUrl
       ? `<a class="btn-classroom-link" href="${this.escapeHtml(safeClassroomUrl)}" target="_blank" rel="noopener noreferrer" title="Open Assignment in Google Classroom">Open in Classroom ↗</a>`
       : '';
-    const safeDraftUrl = this.getSafeExternalUrl(task.solution_doc_url);
-    const aiDraftBtn = safeDraftUrl
-      ? `<a class="btn-ai-draft-link" href="${this.escapeHtml(safeDraftUrl)}" target="_blank" rel="noopener noreferrer" title="Open AI Solution Draft in Google Docs">Open AI Draft ↗</a>`
-      : '';
+    const solveActionHtml = this.renderTaskSolveActionHtml(task, false);
     const estHours = parseFloat(task.estimated_hours || 0).toFixed(1);
     const remHours = parseFloat(task.remaining_hours ?? task.estimated_hours ?? 0).toFixed(1);
 
@@ -773,7 +795,7 @@ class StudySprintApp {
         </div>
 
         <div class="task-main-info">
-          <h3 class="task-title" style="${isCompleted ? 'text-decoration: line-through; opacity: 0.72;' : ''}">${this.escapeHtml(task.title)}</h3>
+          <h3 class="task-title task-title-clickable" style="${isCompleted ? 'text-decoration: line-through; opacity: 0.72;' : ''}" title="Open task details" onclick="app.openTaskDetailModal('${this.escapeHtml(task.task_id)}')">${this.escapeHtml(task.title)}</h3>
           <div class="task-top-badges">
             <span class="task-meta-badge">Due: ${this.escapeHtml(task.deadline || 'No due date')}</span>
             <span class="task-meta-badge is-hours" title="${remHours}h remaining of ${estHours}h">${estHours}h est.</span>
@@ -800,7 +822,10 @@ class StudySprintApp {
         <div class="task-bottom-actions">
           <div class="task-action-links">
             ${classroomActionBtn}
-            ${aiDraftBtn}
+            ${solveActionHtml}
+            <button type="button" class="btn-explain-trigger" onclick="app.openTaskDetailModal('${this.escapeHtml(task.task_id)}')">
+              <span>Details</span>
+            </button>
             <button class="btn-explain-trigger" onclick="app.openScoreExplainModal('${this.escapeHtml(task.task_id)}')">
               <span>Why this score?</span>
               <span>↗</span>
@@ -1468,6 +1493,147 @@ class StudySprintApp {
     document.getElementById('modal-score-explain').classList.add('hidden');
   }
 
+  renderTaskSolveActionHtml(task, compact = false) {
+    const isCloud = Boolean(this.client && this.client.isCloudMode());
+    const safeDraftUrl = this.getSafeExternalUrl(task.draft_url || task.solution_doc_url);
+    const isSolving = Boolean(this.state.solvingTaskIds.has(task.task_id) || task.draft_status === 'solving');
+    const safeId = this.escapeHtml(task.task_id);
+
+    if (isSolving) {
+      return `<button type="button" class="btn-solve-ai is-solving" disabled title="Generating structured Google Doc draft...">
+        <span class="btn-solve-spinner" aria-hidden="true"></span>
+        <span>Solving...</span>
+      </button>`;
+    }
+
+    if (safeDraftUrl) {
+      const openBtn = `<a class="btn-ai-draft-link" href="${this.escapeHtml(safeDraftUrl)}" target="_blank" rel="noopener noreferrer" title="Open AI Solution Draft in Google Docs">Open AI Draft ↗</a>`;
+      if (isCloud && !compact) {
+        return `${openBtn}<button type="button" class="btn-regen-ai" title="Regenerate AI Google Doc Draft" onclick="app.solveTaskWithAI('${safeId}')">Regenerate</button>`;
+      }
+      return openBtn;
+    }
+
+    if (isCloud) {
+      const failedHint = task.draft_status === 'failed'
+        ? 'Previous AI solve failed — click to retry'
+        : 'Generate structured Google Doc solution & time estimate with Gemini';
+      return `<button type="button" class="btn-solve-ai" title="${this.escapeHtml(failedHint)}" onclick="app.solveTaskWithAI('${safeId}')">
+        <span>${task.draft_status === 'failed' ? 'Retry Solve with AI' : 'Solve with AI'}</span>
+      </button>`;
+    }
+    return '';
+  }
+
+  openTaskDetailModal(taskId) {
+    this.state.detailTaskId = taskId;
+    this.renderTaskDetailModal(taskId);
+    document.getElementById('modal-task-detail')?.classList.remove('hidden');
+  }
+
+  closeTaskDetailModal() {
+    this.state.detailTaskId = null;
+    document.getElementById('modal-task-detail')?.classList.add('hidden');
+  }
+
+  renderTaskDetailModal(taskId) {
+    const task = (this.state.tasks || []).find(t => t.task_id === taskId);
+    if (!task) return;
+
+    const subBadge = document.getElementById('detail-subject-badge');
+    const titleEl = document.getElementById('detail-task-title');
+    const badgesEl = document.getElementById('detail-task-badges');
+    const descEl = document.getElementById('detail-task-desc');
+    const actionsEl = document.getElementById('detail-task-actions');
+
+    const isCompleted = task.status === 'completed';
+    const isMissingOrOverdue = !isCompleted && (Boolean(task.is_missing) || this.isTaskOverdue(task));
+    const estHours = parseFloat(task.estimated_hours || 0).toFixed(1);
+    const remHours = parseFloat(task.remaining_hours ?? task.estimated_hours ?? 0).toFixed(1);
+
+    if (subBadge) {
+      subBadge.textContent = `${task.subject_name || 'Uncategorized'} • ${task.task_type || 'Assignment'}`;
+    }
+    if (titleEl) {
+      titleEl.textContent = task.title || 'Assignment';
+    }
+    if (badgesEl) {
+      badgesEl.innerHTML = `
+        <span class="task-meta-badge">Due: ${this.escapeHtml(task.deadline || 'No due date')}</span>
+        <span class="task-meta-badge is-hours">${estHours}h est. (${remHours}h left)</span>
+        <span class="task-meta-badge">Priority ${Math.round(parseFloat(task.priority_score) || 0)}</span>
+        ${isMissingOrOverdue ? `<span class="task-meta-badge is-overdue">${task.is_missing ? 'Missing' : 'Overdue'}</span>` : ''}
+        ${isCompleted ? `<span class="task-meta-badge">Completed</span>` : ''}
+      `;
+    }
+    if (descEl) {
+      descEl.textContent = task.description || 'No additional instructions provided.';
+    }
+    if (actionsEl) {
+      const safeClassroomUrl = this.getSafeExternalUrl(task.external_url || task.classroom_url);
+      const classroomBtn = safeClassroomUrl
+        ? `<a class="btn-classroom-link" href="${this.escapeHtml(safeClassroomUrl)}" target="_blank" rel="noopener noreferrer">Open in Classroom ↗</a>`
+        : '';
+      const solveHtml = this.renderTaskSolveActionHtml(task, false);
+      const safeId = this.escapeHtml(task.task_id);
+      const statusBtn = isCompleted
+        ? `<button type="button" class="btn-reopen-pill" onclick="app.reopenTask('${safeId}'); app.closeTaskDetailModal();">Reopen</button>`
+        : `<button type="button" class="btn-focus-trigger" onclick="app.closeTaskDetailModal(); app.openFocusTimer('${safeId}')">Start Focus</button>
+           <button type="button" class="btn-complete-pill" onclick="app.completeTask('${safeId}'); app.closeTaskDetailModal();">Complete ✓</button>`;
+
+      actionsEl.innerHTML = `
+        <div class="task-action-links">${classroomBtn}${solveHtml}</div>
+        <div class="task-btn-cluster">${statusBtn}</div>
+      `;
+    }
+  }
+
+  async solveTaskWithAI(taskId) {
+    if (!this.client || !this.client.isCloudMode()) {
+      this.showToast('On-demand AI solving is available in Cloud Mode.', 'error');
+      return;
+    }
+    if (!this.client.user) {
+      this.openCloudAuthModal();
+      return;
+    }
+    if (this.state.solvingTaskIds.has(taskId)) return;
+
+    this.state.solvingTaskIds.add(taskId);
+    const localTask = (this.state.tasks || []).find(t => t.task_id === taskId);
+    if (localTask) localTask.draft_status = 'solving';
+
+    this.renderTasks();
+    if (this.state.detailTaskId === taskId) this.renderTaskDetailModal(taskId);
+
+    try {
+      const result = await this.client.solveTaskWithAI(taskId);
+      if (localTask) {
+        localTask.draft_url = result.draft_url;
+        localTask.solution_doc_url = result.draft_url;
+        localTask.draft_status = 'ready';
+        if (result.estimated_hours !== undefined && result.estimated_hours !== null) {
+          localTask.estimated_hours = Number(result.estimated_hours);
+          if (localTask.status !== 'completed') {
+            localTask.remaining_hours = Number(result.estimated_hours);
+          }
+        }
+      }
+      this.state.solvingTaskIds.delete(taskId);
+      this.renderTasks();
+      if (this.state.detailTaskId === taskId) this.renderTaskDetailModal(taskId);
+      this.showToast('AI draft created! Ready in Google Docs.');
+      await this.fetchData();
+      if (this.state.detailTaskId === taskId) this.renderTaskDetailModal(taskId);
+    } catch (err) {
+      this.state.solvingTaskIds.delete(taskId);
+      if (localTask) localTask.draft_status = 'failed';
+      this.renderTasks();
+      if (this.state.detailTaskId === taskId) this.renderTaskDetailModal(taskId);
+      this.showToast(err.message || 'Failed to solve assignment with AI.', 'error');
+    }
+  }
+
   // =========================================================================
   // SETTINGS, CLASSROOM SYNC, FOCUS TIMER, ICS & WHAT-IF SIMULATOR
   // =========================================================================
@@ -1761,6 +1927,123 @@ class StudySprintApp {
     const saveClassroomLabel = document.querySelector('#btn-save-classroom-settings span:first-child');
     if (saveClassroomLabel) {
       saveClassroomLabel.textContent = isCloud ? 'Save Subject Mapping' : 'Save Classroom Settings';
+    }
+
+    const pushCard = document.getElementById('push-settings-card');
+    if (pushCard) {
+      pushCard.classList.toggle('hidden', !isCloud);
+    }
+    if (isCloud) {
+      this.renderPushSettings();
+    }
+  }
+
+  async renderPushSettings() {
+    if (!this.client || !this.client.isCloudMode()) return;
+    const statusEl = document.getElementById('push-settings-status');
+    const metaEl = document.getElementById('push-settings-meta');
+    const hintBox = document.getElementById('push-vapid-hint');
+    const hintText = document.getElementById('push-vapid-hint-text');
+    const toggleBtn = document.getElementById('btn-push-toggle');
+    const toggleLabel = document.getElementById('btn-push-toggle-label');
+    const testBtn = document.getElementById('btn-push-test');
+    if (!statusEl) return;
+
+    const st = await this.client.getPushSubscriptionState();
+    const signedIn = Boolean(this.client.user);
+
+    if (hintBox) hintBox.classList.add('hidden');
+    if (!st.supported) {
+      statusEl.textContent = 'Unsupported Browser';
+      if (metaEl) metaEl.textContent = 'Install as a PWA on Android Chrome or desktop Edge/Chrome to enable notifications.';
+      if (toggleBtn) toggleBtn.disabled = true;
+      if (testBtn) testBtn.disabled = true;
+      return;
+    }
+
+    if (!st.vapidConfigured) {
+      statusEl.textContent = 'VAPID Key Needed';
+      if (metaEl) metaEl.textContent = 'Set VAPID_PUBLIC_KEY in web/js/config.js to subscribe this device.';
+      if (hintBox) hintBox.classList.remove('hidden');
+      if (hintText) hintText.textContent = 'Add your public VAPID key to web/js/config.js and VAPID keys to Cloudflare Pages env vars.';
+      if (toggleBtn) toggleBtn.disabled = true;
+      if (testBtn) testBtn.disabled = true;
+      return;
+    }
+
+    if (st.permission === 'denied') {
+      statusEl.textContent = 'Permission Blocked';
+      if (metaEl) metaEl.textContent = 'Notifications are blocked for this site in your browser settings.';
+      if (hintBox) hintBox.classList.remove('hidden');
+      if (hintText) hintText.textContent = 'Reset notification permissions in your browser address bar lock/site-settings icon.';
+      if (toggleBtn) toggleBtn.disabled = true;
+      if (testBtn) testBtn.disabled = true;
+      return;
+    }
+
+    if (!signedIn) {
+      statusEl.textContent = 'Sign In Required';
+      if (metaEl) metaEl.textContent = 'Sign in to link Web Push notifications to your StudySprint Cloud account.';
+      if (toggleBtn) toggleBtn.disabled = false;
+      if (toggleLabel) toggleLabel.textContent = 'Enable Push Alerts';
+      if (testBtn) testBtn.disabled = true;
+      return;
+    }
+
+    if (toggleBtn) toggleBtn.disabled = false;
+    if (st.subscribed) {
+      statusEl.textContent = 'Active on This Device';
+      if (metaEl) metaEl.textContent = 'Receiving new assignment alerts and 24-hour deadline reminders.';
+      if (toggleLabel) toggleLabel.textContent = 'Disable Push Alerts';
+      if (testBtn) testBtn.disabled = false;
+    } else {
+      statusEl.textContent = 'Off';
+      if (metaEl) metaEl.textContent = 'Click Enable Push Alerts to subscribe this device.';
+      if (toggleLabel) toggleLabel.textContent = 'Enable Push Alerts';
+      if (testBtn) testBtn.disabled = true;
+    }
+  }
+
+  async togglePushNotifications() {
+    if (!this.client || !this.client.isCloudMode()) return;
+    if (!this.client.user) {
+      this.openCloudAuthModal();
+      return;
+    }
+    const toggleBtn = document.getElementById('btn-push-toggle');
+    if (toggleBtn) toggleBtn.disabled = true;
+    try {
+      const st = await this.client.getPushSubscriptionState();
+      if (st.subscribed) {
+        await this.client.disableWebPush();
+        this.showToast('Push notifications disabled on this device.');
+      } else {
+        await this.client.enableWebPush();
+        this.showToast('Push notifications enabled for this device!');
+      }
+      await this.renderPushSettings();
+    } catch (err) {
+      this.showToast(err.message || 'Could not update push subscription.', 'error');
+      await this.renderPushSettings();
+    }
+  }
+
+  async sendTestPushNotification() {
+    if (!this.client || !this.client.isCloudMode()) return;
+    if (!this.client.user) {
+      this.openCloudAuthModal();
+      return;
+    }
+    const testBtn = document.getElementById('btn-push-test');
+    if (testBtn) testBtn.disabled = true;
+    try {
+      const res = await this.client.sendTestPush();
+      const count = res.sent || 0;
+      this.showToast(count > 0 ? `Test notification delivered (${count} device${count === 1 ? '' : 's'})!` : 'No active subscriptions found.');
+    } catch (err) {
+      this.showToast(err.message || 'Failed to send test alert.', 'error');
+    } finally {
+      await this.renderPushSettings();
     }
   }
 

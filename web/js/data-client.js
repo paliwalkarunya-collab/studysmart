@@ -301,6 +301,8 @@
       const deadline = row.due_date || row.deadline || '';
       const est = Number(row.estimated_hours ?? 2.0);
       const rem = Number(row.remaining_hours ?? (row.status === 'completed' ? 0 : est));
+      const resolvedDraftUrl = row.draft_url || row.solution_doc_url || '';
+      const resolvedDraftStatus = row.draft_status || (resolvedDraftUrl ? 'ready' : 'idle');
       const base = {
         task_id: id,
         subject_id: subId,
@@ -321,7 +323,11 @@
         source: row.source || (row.classroom_id ? 'classroom' : 'manual'),
         external_id: row.classroom_id || row.external_id || '',
         external_url: row.classroom_url || row.external_url || '',
-        solution_doc_url: row.solution_doc_url || ''
+        classroom_course_id: row.classroom_course_id || '',
+        classroom_work_id: row.classroom_work_id || '',
+        draft_url: resolvedDraftUrl,
+        solution_doc_url: resolvedDraftUrl,
+        draft_status: resolvedDraftStatus
       };
       return { ...base, ...calculateTaskPriority(base, refDate) };
     }
@@ -720,6 +726,190 @@
       }
       try { localStorage.removeItem(LOCAL_CHAT_KEY); } catch (_) {}
       return { success: true };
+    }
+
+    async _getAccessToken() {
+      if (this.session && this.session.access_token) return this.session.access_token;
+      if (this.supabase) {
+        const { data } = await this.supabase.auth.getSession();
+        if (data && data.session) {
+          this.session = data.session;
+          this.user = data.session.user;
+          return data.session.access_token || '';
+        }
+      }
+      return '';
+    }
+
+    async solveTaskWithAI(taskId) {
+      if (!this.isCloudMode()) {
+        throw new Error('On-demand AI Docs solver is available in Cloud Mode.');
+      }
+      this._requireUser();
+      const token = await this._getAccessToken();
+      const solveUrl = this.config.SOLVE_PROXY_PATH || '/api/solve';
+      const res = await fetch(solveUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ task_id: taskId })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok || !data.draft_url) {
+        throw new Error(data.error || `Solve request failed (HTTP ${res.status}).`);
+      }
+      if (Array.isArray(this._cloudCache.tasks)) {
+        const t = this._cloudCache.tasks.find(item => item.task_id === taskId);
+        if (t) {
+          t.draft_url = data.draft_url;
+          t.solution_doc_url = data.draft_url;
+          t.draft_status = 'ready';
+          if (data.estimated_hours !== undefined && data.estimated_hours !== null) {
+            t.estimated_hours = Number(data.estimated_hours);
+          }
+        }
+      }
+      return data;
+    }
+
+    getVapidPublicKey() {
+      return String(this.config.VAPID_PUBLIC_KEY || '').trim();
+    }
+
+    _urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = atob(base64);
+      const output = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; i++) {
+        output[i] = rawData.charCodeAt(i);
+      }
+      return output;
+    }
+
+    async getPushSubscriptionState() {
+      const supported = Boolean(
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        'serviceWorker' in navigator &&
+        'PushManager' in window
+      );
+      const vapidPublicKey = this.getVapidPublicKey();
+      if (!supported) {
+        return { supported: false, permission: 'unsupported', subscribed: false, endpoint: '', vapidConfigured: Boolean(vapidPublicKey) };
+      }
+      let sub = null;
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && reg.pushManager) {
+          sub = await reg.pushManager.getSubscription();
+        }
+      } catch (_) {}
+      return {
+        supported: true,
+        permission: Notification.permission,
+        subscribed: Boolean(sub),
+        endpoint: sub ? sub.endpoint : '',
+        vapidConfigured: Boolean(vapidPublicKey)
+      };
+    }
+
+    async enableWebPush(deviceLabel = '') {
+      if (!this.isCloudMode()) {
+        throw new Error('Web Push alerts are available in Cloud Mode.');
+      }
+      const user = this._requireUser();
+      const vapidKey = this.getVapidPublicKey();
+      if (!vapidKey) {
+        throw new Error('Set VAPID_PUBLIC_KEY in web/js/config.js before enabling Push Alerts.');
+      }
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        throw new Error('This browser does not support Web Push notifications.');
+      }
+
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (perm !== 'granted') {
+        throw new Error('Notification permission was denied.');
+      }
+
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: this._urlBase64ToUint8Array(vapidKey)
+        });
+      }
+
+      const jsonSub = sub.toJSON();
+      const p256dh = jsonSub && jsonSub.keys ? jsonSub.keys.p256dh : '';
+      const auth = jsonSub && jsonSub.keys ? jsonSub.keys.auth : '';
+      if (!jsonSub || !jsonSub.endpoint || !p256dh || !auth) {
+        throw new Error('Browser returned an incomplete push subscription.');
+      }
+
+      const detectedDevice = deviceLabel || (
+        /Android/i.test(navigator.userAgent)
+          ? 'Android PWA'
+          : (/Windows/i.test(navigator.userAgent) ? 'Windows Browser' : 'Web Browser')
+      );
+
+      const { error } = await this.supabase.from('push_subscriptions').upsert({
+        user_id: user.id,
+        endpoint: jsonSub.endpoint,
+        p256dh,
+        auth,
+        device_label: detectedDevice,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'endpoint' });
+
+      if (error) throw error;
+      return { success: true, endpoint: jsonSub.endpoint };
+    }
+
+    async disableWebPush() {
+      if (!this.isCloudMode()) return { success: true };
+      const user = this._requireUser();
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+      if (sub) {
+        await this.supabase
+          .from('push_subscriptions')
+          .delete()
+          .eq('endpoint', sub.endpoint)
+          .eq('user_id', user.id);
+        await sub.unsubscribe().catch(() => {});
+      }
+      return { success: true };
+    }
+
+    async sendTestPush() {
+      if (!this.isCloudMode()) {
+        throw new Error('Push test is available in Cloud Mode.');
+      }
+      this._requireUser();
+      const token = await this._getAccessToken();
+      const pushUrl = this.config.PUSH_PROXY_PATH || '/api/push';
+      const res = await fetch(pushUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          action: 'test',
+          title: 'StudySprint Alerts Active',
+          body: 'Push notifications are working on this device.',
+          url: '/?tab=settings'
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Failed to send test push (HTTP ${res.status}).`);
+      }
+      return data;
     }
   }
 
