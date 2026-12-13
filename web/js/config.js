@@ -12,5 +12,5 @@ window.STUDYSPRINT_CONFIG = window.STUDYSPRINT_CONFIG || {
   AI_PROXY_PATH: '/api/ai',
   SOLVE_PROXY_PATH: '/api/solve',
   PUSH_PROXY_PATH: '/api/push',
-  VAPID_PUBLIC_KEY: ''
+  VAPID_PUBLIC_KEY: 'BEmxOsFDfzbRyQDTvwc6jfY3uDtPvIj6PRu3Ul0Dg6ebHhrTUw_szkE4OoiwuDhMYQtqd-Pw5GZeD809J-DKqUY'
 };
