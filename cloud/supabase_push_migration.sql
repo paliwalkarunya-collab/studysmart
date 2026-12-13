@@ -57,3 +57,16 @@ alter table public.tasks
 -- 3. Fix corrupted UTF-8 mojibake / empty subject icons
 UPDATE public.subjects SET icon = 'book' WHERE icon LIKE '%ðŸ%' OR icon IS NULL;
 ALTER TABLE public.subjects ALTER COLUMN icon SET DEFAULT 'book';
+
+-- 4. Ensure classroom_sync_log columns & table grants for authenticated / service_role
+ALTER TABLE public.classroom_sync_log
+  ADD COLUMN IF NOT EXISTS source text DEFAULT 'classroom_api',
+  ADD COLUMN IF NOT EXISTS fetched_count integer DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS added_count integer DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS skipped_count integer DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS synced_at timestamptz DEFAULT now();
+
+GRANT USAGE ON SCHEMA public TO authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.push_subscriptions, public.classroom_sync_log TO authenticated, service_role;
+
+NOTIFY pgrst, 'reload schema';
