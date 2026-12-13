@@ -29,6 +29,12 @@ create index if not exists idx_push_subscriptions_user_id on public.push_subscri
 
 -- 2. Extend public.tasks with on-demand solve & push notification tracking
 alter table public.tasks
+  add column if not exists task_type text default 'Assignment',
+  add column if not exists remaining_hours numeric(5,2) default 2.0,
+  add column if not exists difficulty integer default 3,
+  add column if not exists preparation_level numeric(5,2) default 0,
+  add column if not exists personal_priority integer default 3,
+  add column if not exists completed_at timestamptz,
   add column if not exists classroom_course_id text,
   add column if not exists classroom_work_id text,
   add column if not exists draft_url text,
@@ -60,11 +66,18 @@ ALTER TABLE public.subjects ALTER COLUMN icon SET DEFAULT 'book';
 
 -- 4. Ensure classroom_sync_log columns & table grants for authenticated / service_role
 ALTER TABLE public.classroom_sync_log
+  ADD COLUMN IF NOT EXISTS status text DEFAULT 'success',
   ADD COLUMN IF NOT EXISTS source text DEFAULT 'classroom_api',
   ADD COLUMN IF NOT EXISTS fetched_count integer DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS total_fetched integer DEFAULT 0,
   ADD COLUMN IF NOT EXISTS added_count integer DEFAULT 0,
   ADD COLUMN IF NOT EXISTS skipped_count integer DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS summary text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS error_message text DEFAULT '',
   ADD COLUMN IF NOT EXISTS synced_at timestamptz DEFAULT now();
+
+ALTER TABLE public.classroom_sync_log
+  ALTER COLUMN status SET DEFAULT 'success';
 
 GRANT USAGE ON SCHEMA public TO authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.push_subscriptions, public.classroom_sync_log TO authenticated, service_role;

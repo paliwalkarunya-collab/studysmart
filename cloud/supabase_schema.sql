@@ -91,10 +91,14 @@ create policy "user_settings_owner_all"
 create table if not exists public.classroom_sync_log (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'success',
   source text default 'classroom_api',
   fetched_count integer default 0,
+  total_fetched integer default 0,
   added_count integer default 0,
   skipped_count integer default 0,
+  summary text default '',
+  error_message text default '',
   synced_at timestamptz default now()
 );
 

@@ -86,21 +86,49 @@ function fetchAssignments() {
         courses.push({ id: String(course.id), name: courseName });
         let cwPageToken = null;
         do {
-          const cwResp = Classroom.Courses.CourseWork.list(course.id, { courseWorkStates: ["PUBLISHED"], pageSize: 50, pageToken: cwPageToken || undefined });
-          for (const cw of (cwResp.courseWork || [])) {
+          let cwResp = null;
+          try {
+            cwResp = Classroom.Courses.CourseWork.list(course.id, { courseWorkStates: ["PUBLISHED"], pageSize: 100, pageToken: cwPageToken || undefined });
+          } catch (cwListErr) {
+            Logger.log("[WARN] CourseWork.list failed for %s (%s): %s", courseName, course.id, cwListErr.message);
+            break;
+          }
+          const cwList = (cwResp && cwResp.courseWork) || [];
+          if (cwList.length > 0) {
+            Logger.log("[COURSE] %s (%s): inspecting %s published coursework item(s)", courseName, course.id, cwList.length);
+          }
+          for (const cw of cwList) {
             const dueDate = formatClassroomDueDate_(cw.dueDate);
-            if (dueDate && dueDate < dueCutoffIso) continue;
+            if (dueDate && dueDate < dueCutoffIso) {
+              Logger.log("[SKIP past due] %s | %s (due %s < cutoff %s)", courseName, cw.title, dueDate, dueCutoffIso);
+              continue;
+            }
             if (!dueDate) {
               const refMs = Date.parse(cw.creationTime || cw.updateTime || "");
-              if (isFinite(refMs) && refMs < ageCutoffMs) continue;
+              if (isFinite(refMs) && refMs < ageCutoffMs) {
+                Logger.log("[SKIP stale undated] %s | %s (created %s)", courseName, cw.title, cw.creationTime || cw.updateTime);
+                continue;
+              }
             }
-            if (isSkippableStudyMaterial_(cw, dueDate)) continue;
+            if (isSkippableStudyMaterial_(cw, dueDate)) {
+              Logger.log("[SKIP study material] %s | %s", courseName, cw.title);
+              continue;
+            }
 
-            const subResp = Classroom.Courses.CourseWork.StudentSubmissions.list(course.id, cw.id, { userId: "me" });
-            const sub = (subResp.studentSubmissions || [])[0] || null;
-            if (sub && (sub.state === "TURNED_IN" || sub.state === "RETURNED")) continue;
+            let sub = null;
+            try {
+              const subResp = Classroom.Courses.CourseWork.StudentSubmissions.list(course.id, cw.id, { userId: "me" });
+              sub = (subResp.studentSubmissions || [])[0] || null;
+            } catch (subErr) {
+              Logger.log("[WARN] StudentSubmissions.list failed for %s | %s (%s) — keeping item", courseName, cw.title, subErr.message);
+            }
+            if (sub && (sub.state === "TURNED_IN" || sub.state === "RETURNED")) {
+              Logger.log("[SKIP submitted] %s | %s (state=%s)", courseName, cw.title, sub.state);
+              continue;
+            }
 
             const isMissing = Boolean((sub && sub.late) || (dueDate && dueDate < todayIso));
+            Logger.log("[KEEP] %s | %s (due=%s, state=%s)", courseName, cw.title, dueDate || "none", sub ? sub.state : "unknown");
             items.push({
               classroom_id: "/c/" + course.id + "/a/" + cw.id,
               classroom_course_id: String(course.id),
@@ -114,7 +142,7 @@ function fetchAssignments() {
               materials: cw.materials || []
             });
           }
-          cwPageToken = cwResp.nextPageToken || null;
+          cwPageToken = (cwResp && cwResp.nextPageToken) || null;
         } while (cwPageToken);
       }
       coursePageToken = courseResp.nextPageToken || null;
@@ -386,10 +414,13 @@ function runHourlySync() {
 
   supabaseRequest("classroom_sync_log", "POST", [{
     user_id: cfg.supabaseUserId,
+    status: "success",
     source: fetched.source,
     fetched_count: fetched.items.length,
+    total_fetched: fetched.items.length,
     added_count: added,
     skipped_count: skipped,
+    summary: "Fetched " + fetched.items.length + ", added " + added + ", skipped " + skipped,
     synced_at: new Date().toISOString()
   }]);
 
@@ -414,6 +445,11 @@ function doPost(e) {
 
     if (!cfg.solveWebhookSecret || String(payload.secret || "") !== cfg.solveWebhookSecret) {
       return jsonOutput_({ ok: false, error: "Unauthorized: invalid or missing secret." });
+    }
+
+    if (String(payload.action || "").toLowerCase() === "sync") {
+      const summary = runHourlySync();
+      return jsonOutput_({ ok: true, action: "sync", summary: summary });
     }
 
     taskId = String(payload.task_id || "").trim();

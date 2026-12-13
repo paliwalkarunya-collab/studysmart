@@ -774,6 +774,25 @@
       return data;
     }
 
+    async syncCloudClassroom() {
+      if (!this.isCloudMode()) return { ok: false, fallback: true };
+      this._requireUser();
+      const token = await this._getAccessToken();
+      const res = await fetch('/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ action: 'sync' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok && !data.fallback) {
+        throw new Error(data.error || `Cloud sync failed (HTTP ${res.status}).`);
+      }
+      return data;
+    }
+
     getVapidPublicKey() {
       return String(this.config.VAPID_PUBLIC_KEY || '').trim();
     }

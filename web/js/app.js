@@ -2200,20 +2200,27 @@ class StudySprintApp {
       pill.classList.remove('is-disconnected', 'is-needs-login', 'is-syncing', 'is-live', 'has-error');
       const textEl = pill.querySelector('.classroom-pill-text');
       if (isCloud) {
-        pill.disabled = false;
-        if (!signedIn) {
+        if (syncing) {
+          pill.classList.add('is-syncing');
+          pill.disabled = true;
+          if (textEl) textEl.textContent = 'Syncing Classroom...';
+          pill.title = 'Pulling latest courses and assignments from Google Classroom...';
+        } else if (!signedIn) {
+          pill.disabled = false;
           pill.classList.add('is-disconnected');
           if (textEl) textEl.textContent = 'Cloud Sign In';
           pill.title = 'Sign in to load your synced Google Classroom tasks from Supabase.';
         } else if (c.last_sync) {
+          pill.disabled = false;
           pill.classList.add('is-live');
           const ago = this.formatTimeAgo(c.last_sync);
           if (textEl) textEl.textContent = `Cloud Sync • ${ago}`;
-          pill.title = 'Click to refresh synced tasks and logs from Supabase.';
+          pill.title = 'Click to sync Google Classroom and refresh tasks from Supabase.';
         } else {
+          pill.disabled = false;
           pill.classList.add('is-disconnected');
           if (textEl) textEl.textContent = 'Refresh Sync';
-          pill.title = 'Click to fetch latest tasks and Classroom sync logs from Supabase.';
+          pill.title = 'Click to sync Google Classroom and fetch latest tasks.';
         }
       } else if (connecting) {
         pill.classList.add('is-syncing');
@@ -2312,8 +2319,8 @@ class StudySprintApp {
           : (c.last_sync ? `Last cloud sync ${this.formatTimeAgo(c.last_sync)}` : 'No sync log recorded yet. Click Refresh Sync.');
       }
       if (primaryBtn) {
-        primaryBtn.disabled = false;
-        primaryBtn.textContent = signedIn ? 'Refresh Sync' : 'Sign In to Cloud';
+        primaryBtn.disabled = syncing;
+        primaryBtn.textContent = syncing ? 'Syncing...' : (signedIn ? 'Refresh Sync' : 'Sign In to Cloud');
       }
       if (disconnectBtn) {
         disconnectBtn.classList.add('hidden');
@@ -2376,9 +2383,29 @@ class StudySprintApp {
     if (this.client && this.client.isCloudMode()) {
       if (!this.client.user) {
         this.openCloudAuthModal();
-      } else {
+        return;
+      }
+      const c = this.state.classroom || {};
+      if (c.syncing) return;
+      this.state.classroom = { ...c, syncing: true };
+      this.renderClassroomStatus();
+      try {
+        const res = await this.client.syncCloudClassroom();
         await this.fetchData();
-        this.showToast('Synced latest tasks from cloud');
+        if (res && res.ok) {
+          const s = res.summary || {};
+          this.showToast(`Synced Classroom: +${s.added || 0} new (${s.fetched || 0} pending)`);
+        } else if (res && res.fallback) {
+          this.showToast(res.error || 'Refreshed Supabase cache (re-deploy Apps Script Web App once for live Classroom sync).');
+        } else {
+          this.showToast('Synced latest tasks from cloud');
+        }
+      } catch (err) {
+        await this.fetchData().catch(() => {});
+        this.showToast(err.message || 'Failed to sync Classroom.', 'error');
+      } finally {
+        if (this.state.classroom) this.state.classroom.syncing = false;
+        this.renderClassroomStatus();
       }
       return;
     }
