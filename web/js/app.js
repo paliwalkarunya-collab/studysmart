@@ -19,28 +19,182 @@ class StudySprintApp {
       chat_loading: false,
       chat_model: 'qwen/qwen3.8-27b',
       currentTab: 'dashboard',
+      taskLayoutMode: 'folders',
+      activeFolderSubjectId: null,
+      folderCompletedCollapsed: true,
+      folderCollapsedGroups: {
+        overdue: false,
+        upcoming: false,
+        completed: true
+      },
       taskFilterView: 'pending',
       searchQuery: '',
       filterSubject: 'ALL',
       filterType: 'ALL',
-      sortBy: 'priority_desc'
+      sortBy: 'priority_desc',
+      classroom: {},
+      lastClassroomRevision: null,
+      lastToastedClassroomSyncAt: null,
+      classroomBannerDismissed: false,
+      settingsDirty: false,
+      classroomSubjectMapDraft: [],
+      whatIfHours: null,
+      whatIfPlan: null,
+      whatIfDebounceTimer: null,
+      focusTimer: {
+        visible: false,
+        taskId: null,
+        taskTitle: '',
+        subjectName: '',
+        remainingHours: 0,
+        presetMinutes: 25,
+        totalSeconds: 1500,
+        remainingSeconds: 1500,
+        isRunning: false,
+        targetEndMs: null,
+        intervalId: null,
+        isLoggingSession: false
+      }
     };
 
+    this.client = window.dataClient;
     this.chartInstances = {};
+    this.classroomPollTimer = null;
+    this.fastPollTimer = null;
     this.init();
   }
 
   async init() {
+    this.initTheme();
+    if (this.client && typeof this.client.init === 'function') {
+      try {
+        await this.client.init();
+      } catch (err) {
+        console.warn('Cloud client init warning:', err);
+      }
+    }
+    this.syncCloudAuthUi();
     await this.fetchData();
     this.setupDateDisplay();
     this.bindEvents();
-    this.recalcSimulator();
     await this.fetchChatHistory();
     if (this.state.settings && this.state.settings.chat_model) {
       this.state.chat_model = this.state.settings.chat_model;
       const modelSelect = document.getElementById('chat-model-select');
       if (modelSelect) modelSelect.value = this.state.chat_model;
     }
+    this.startClassroomPolling();
+  }
+
+  initTheme() {
+    let saved = 'light';
+    try {
+      saved = window.localStorage.getItem('studysprint_theme_v2') || 'light';
+    } catch (_) {
+      saved = 'light';
+    }
+    this.applyTheme(saved);
+  }
+
+  applyTheme(theme) {
+    const isLight = theme !== 'dark';
+    document.body.classList.toggle('light-theme', isLight);
+    document.body.classList.toggle('dark-theme', !isLight);
+    const toggleBtn = document.getElementById('btn-theme-toggle');
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-pressed', isLight ? 'false' : 'true');
+      toggleBtn.title = isLight ? 'Switch to Charcoal Dark Mode' : 'Switch to Light Paper Mode';
+    }
+  }
+
+  toggleTheme() {
+    const isCurrentlyLight = document.body.classList.contains('light-theme');
+    const nextTheme = isCurrentlyLight ? 'dark' : 'light';
+    this.applyTheme(nextTheme);
+    try {
+      window.localStorage.setItem('studysprint_theme_v2', nextTheme);
+    } catch (_) {
+      // Ignore storage quota / private mode failures
+    }
+  }
+
+  syncCloudAuthUi() {
+    const pill = document.getElementById('btn-cloud-auth-pill');
+    if (!pill || !this.client) return;
+    if (!this.client.isCloudMode()) {
+      pill.classList.add('hidden');
+      return;
+    }
+    pill.classList.remove('hidden');
+    if (this.client.user) {
+      const email = this.client.user.email || 'Account';
+      pill.textContent = `Sign Out (${email.split('@')[0]})`;
+      pill.title = `Signed in as ${email}`;
+    } else {
+      pill.textContent = 'Sign In';
+      pill.title = 'Sign in to StudySprint Cloud';
+    }
+  }
+
+  openCloudAuthModal() {
+    const errEl = document.getElementById('cloud-auth-error');
+    if (errEl) errEl.classList.add('hidden');
+    document.getElementById('modal-cloud-auth')?.classList.remove('hidden');
+  }
+
+  closeCloudAuthModal() {
+    document.getElementById('modal-cloud-auth')?.classList.add('hidden');
+  }
+
+  async handleCloudAuthAction() {
+    if (!this.client || !this.client.isCloudMode()) return;
+    if (this.client.user) {
+      await this.client.signOut();
+      this.syncCloudAuthUi();
+      this.showToast('Signed out from StudySprint Cloud.');
+      await this.fetchData();
+      this.openCloudAuthModal();
+    } else {
+      this.openCloudAuthModal();
+    }
+  }
+
+  async submitCloudAuthForm(isSignUp = false) {
+    const email = document.getElementById('auth-email-input')?.value.trim() || '';
+    const password = document.getElementById('auth-password-input')?.value || '';
+    const errEl = document.getElementById('cloud-auth-error');
+    if (errEl) errEl.classList.add('hidden');
+    try {
+      if (isSignUp) {
+        const res = await this.client.signUp(email, password);
+        if (!res.session) {
+          this.showToast('Account created! Check your email to confirm, then sign in.');
+          return;
+        }
+      } else {
+        await this.client.signIn(email, password);
+      }
+      this.closeCloudAuthModal();
+      this.syncCloudAuthUi();
+      this.showToast('Signed in to StudySprint Cloud!');
+      await this.fetchData();
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = err.message || 'Authentication failed.';
+        errEl.classList.remove('hidden');
+      }
+    }
+  }
+
+  openQuickFocusFromNav() {
+    const pending = (this.state.tasks || []).filter(t => t.status === 'pending');
+    if (pending.length === 0) {
+      this.switchTab('tasks');
+      this.showToast('Add or pick a pending task to start Focus mode.');
+      return;
+    }
+    const sorted = [...pending].sort((a, b) => (Number(b.priority_score) || 0) - (Number(a.priority_score) || 0));
+    this.openFocusTimer(sorted[0].task_id);
   }
 
   setupDateDisplay() {
@@ -75,15 +229,11 @@ class StudySprintApp {
         this.closeTaskModal();
         this.closeSubjectModal();
         this.closeScoreExplainModal();
+        this.closeCloudAuthModal();
       }
     });
 
-    // Re-render responsive canvas charts on window resize
-    window.addEventListener('resize', () => {
-      if (this.state.currentTab === 'analytics') {
-        this.renderAnalyticsCharts();
-      }
-    });
+    // Escape dismissal already bound above
   }
 
   // =========================================================================
@@ -91,10 +241,8 @@ class StudySprintApp {
   // =========================================================================
   async fetchData() {
     try {
-      const res = await fetch('/api/bootstrap');
-      if (!res.ok) throw new Error('Failed to fetch application bootstrap data.');
-      const data = await res.json();
-      
+      const data = await this.client.getBootstrap();
+
       this.state.settings = data.settings || {};
       this.state.subjects = data.subjects || [];
       this.state.tasks = data.tasks || [];
@@ -104,7 +252,27 @@ class StudySprintApp {
       this.state.insights = data.insights || [];
       this.state.study_plan = data.study_plan || {};
 
+      if (data.classroom) {
+        this.state.classroom = data.classroom;
+        if (this.state.lastClassroomRevision === null && typeof data.classroom.revision === 'number') {
+          this.state.lastClassroomRevision = data.classroom.revision;
+        }
+        if (this.state.lastToastedClassroomSyncAt === null) {
+          this.state.lastToastedClassroomSyncAt = (data.classroom.last_summary && data.classroom.last_summary.synced_at) || data.classroom.last_sync || '';
+        }
+        this.renderClassroomStatus();
+      }
+
+      if (this.state.whatIfHours !== null) {
+        await this.fetchWhatIfPreview(this.state.whatIfHours, true);
+      }
+
+      this.syncCloudAuthUi();
       this.renderAll();
+
+      if (data.auth_required && this.client.isCloudMode()) {
+        this.openCloudAuthModal();
+      }
     } catch (err) {
       console.error(err);
       this.showToast('Error syncing with backend server', 'error');
@@ -116,7 +284,7 @@ class StudySprintApp {
   // =========================================================================
   switchTab(tabName) {
     this.state.currentTab = tabName;
-    
+
     // Update nav tab pills
     document.querySelectorAll('.nav-tab').forEach(tab => {
       const isTarget = tab.dataset.tab === tabName;
@@ -124,15 +292,15 @@ class StudySprintApp {
       tab.setAttribute('aria-selected', isTarget);
     });
 
+    // Update mobile bottom navigation pills
+    document.querySelectorAll('.mobile-nav-item').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mobileTab === tabName);
+    });
+
     // Update view panels
     document.querySelectorAll('.view-tab').forEach(view => {
       view.classList.toggle('active', view.id === `tab-${tabName}`);
     });
-
-    // Lazy load canvas charts when analytics tab opens
-    if (tabName === 'analytics') {
-      setTimeout(() => this.renderAnalyticsCharts(), 100);
-    }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -145,8 +313,6 @@ class StudySprintApp {
     this.renderStudyPlan();
     this.renderTasks();
     this.renderSubjects();
-    this.renderAnalyticsInsights();
-    this.renderAnalyticsCharts();
     this.renderSettingsValues();
   }
 
@@ -183,16 +349,22 @@ class StudySprintApp {
     const todayPlannedEl = document.getElementById('today-planned-hours');
     const todayMaxEl = document.getElementById('today-max-hours');
     const ringEl = document.getElementById('capacity-ring');
+    const barFillEl = document.getElementById('capacity-bar-fill');
     const utilBadge = document.getElementById('capacity-util-badge');
     const capCaption = document.getElementById('capacity-caption-text');
 
     if (todayPlannedEl) todayPlannedEl.textContent = todayHours.toFixed(1);
     if (todayMaxEl) todayMaxEl.textContent = `/ ${dailyCap.toFixed(1)}h`;
 
+    const ratio = Math.min(todayHours / (dailyCap || 1), 1.0);
+    if (barFillEl) {
+      barFillEl.style.width = `${Math.round(ratio * 100)}%`;
+      barFillEl.classList.toggle('is-at-cap', todayHours >= dailyCap);
+    }
+
     if (ringEl) {
       const radius = 48;
       const circumference = 2 * Math.PI * radius; // ~301.59
-      const ratio = Math.min(todayHours / (dailyCap || 1), 1.0);
       const offset = circumference - (ratio * circumference);
       ringEl.style.strokeDashoffset = offset;
 
@@ -205,7 +377,7 @@ class StudySprintApp {
           utilBadge.style.background = 'rgba(245, 158, 11, 0.15)';
         }
       } else {
-        ringEl.style.stroke = 'var(--accent-blue)';
+        ringEl.style.stroke = 'var(--accent-indigo)';
         if (utilBadge) {
           utilBadge.textContent = 'Safe Load';
           utilBadge.style.color = 'var(--accent-emerald)';
@@ -234,26 +406,39 @@ class StudySprintApp {
           </div>`;
       } else {
         day0.sessions.forEach(sess => {
+          const matchedTask = tasks.find(t => t.task_id === sess.task_id) || {};
           const row = document.createElement('div');
           row.className = 'session-row';
-          const subColor = sess.subject_color || '#3B82F6';
+          const subColor = sess.subject_color || this.getSubjectColor(sess.subject_id) || '#3B82F6';
+          const sessTitle = sess.task_title || sess.title || matchedTask.title || 'Study Session';
+          const splitBadge = sess.is_split
+            ? `<span class="split-tag">${sess.split_part ? `Split: Part ${sess.split_part}` : 'Split Session'}</span>`
+            : '';
+          const classroomBadge = this.renderClassroomBadgeHtml(
+            sess.source || matchedTask.source,
+            sess.external_url || sess.classroom_url || matchedTask.external_url || matchedTask.classroom_url
+          );
 
           row.innerHTML = `
             <div class="session-left">
               <div class="session-sub-chip" style="background: ${subColor};"></div>
               <div class="session-info">
-                <span class="session-title">${this.escapeHtml(sess.task_title)}</span>
+                <span class="session-title">${this.escapeHtml(sessTitle)}</span>
                 <div class="session-meta">
-                  <span>${this.escapeHtml(sess.subject_name)}</span>
+                  <span>${this.escapeHtml(sess.subject_name || matchedTask.subject_name || '')}</span>
                   <span>•</span>
                   <span>Priority: ${Math.round(sess.priority_score || 0)}</span>
-                  ${sess.is_split ? `<span class="split-tag">Split: Part ${sess.split_part || 1}</span>` : ''}
+                  ${splitBadge}
+                  ${classroomBadge}
                 </div>
               </div>
             </div>
             <div class="session-right">
               <span class="session-duration-badge">${(sess.allocated_hours || 0).toFixed(1)} hrs</span>
-              <button class="btn-complete-quick" title="Mark Task Complete" onclick="app.completeTask('${sess.task_id}')">
+              <button type="button" class="btn-focus-trigger" title="Start Pomodoro Focus Timer" onclick="app.openFocusTimer('${this.escapeHtml(sess.task_id)}')">
+                <span>Start Focus</span>
+              </button>
+              <button class="btn-complete-quick" title="Mark Task Complete" onclick="app.completeTask('${this.escapeHtml(sess.task_id)}')">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
               </button>
             </div>`;
@@ -286,18 +471,20 @@ class StudySprintApp {
         urgentTasks.forEach(t => {
           const card = document.createElement('div');
           card.className = 'urgent-card';
+          const classroomBadge = this.renderClassroomBadgeHtml(t.source, t.external_url || t.classroom_url);
           card.innerHTML = `
             <div>
               <h4 class="urgent-title">${this.escapeHtml(t.title)}</h4>
               <div class="urgent-sub">
-                <span>Due: ${t.deadline}</span>
+                <span>Due: ${this.escapeHtml(t.deadline)}</span>
                 <span>•</span>
-                <span>${t.subject_name}</span>
+                <span>${this.escapeHtml(t.subject_name)}</span>
+                ${classroomBadge ? `<span>•</span> ${classroomBadge}` : ''}
               </div>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
               <span class="score-pill-mini">${Math.round(t.priority_score || 0)}</span>
-              <button class="btn-complete-quick" title="Mark Complete" onclick="app.completeTask('${t.task_id}')">
+              <button class="btn-complete-quick" title="Mark Complete" onclick="app.completeTask('${this.escapeHtml(t.task_id)}')">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
               </button>
             </div>`;
@@ -311,23 +498,36 @@ class StudySprintApp {
   // STUDY PLAN SCHEDULER RENDERING
   // =========================================================================
   renderStudyPlan() {
-    const { study_plan, settings } = this.state;
-    const dailyCap = parseFloat(settings.daily_study_hours || 4.0);
+    const { study_plan, settings, tasks } = this.state;
+    const isPreview = this.state.whatIfHours !== null && this.state.whatIfPlan;
+    const activePlan = isPreview ? this.state.whatIfPlan : (study_plan || {});
+    const dailyCap = parseFloat(isPreview ? this.state.whatIfHours : (settings.daily_study_hours || 4.0));
+    const horizonDays = activePlan.horizon_days || activePlan.planning_horizon_days || parseInt(settings.planning_horizon_days || 7);
+
     const daysGrid = document.getElementById('schedule-days-container');
     const summaryBadge = document.getElementById('scheduler-summary-badge');
     const infeasibleBanner = document.getElementById('infeasible-alert-banner');
     const infeasibleDesc = document.getElementById('infeasible-desc-text');
 
     if (summaryBadge) {
-      summaryBadge.textContent = `${(study_plan.total_allocated_hours || 0).toFixed(1)}h Planned Across ${study_plan.planning_horizon_days || 7} Days`;
+      summaryBadge.textContent = `${(activePlan.total_allocated_hours || 0).toFixed(1)}h Planned Across ${horizonDays} Days${isPreview ? ' (What-If Preview)' : ''}`;
+    }
+
+    if (this.state.whatIfHours === null) {
+      this.syncWhatIfControlsFromSettings();
     }
 
     // Infeasible task alerts
-    if (study_plan.infeasible_tasks && study_plan.infeasible_tasks.length > 0) {
+    const infeasibleList = activePlan.infeasible_tasks || [];
+    if (infeasibleList.length > 0) {
       if (infeasibleBanner) infeasibleBanner.classList.remove('hidden');
       if (infeasibleDesc) {
-        const titles = study_plan.infeasible_tasks.map(t => `"${t.title}" (${t.remaining_hours}h required)`).join(', ');
-        infeasibleDesc.textContent = `Warning: The following tasks cannot be accommodated prior to their deadline within your ${dailyCap}h/day capacity limit: ${titles}. Consider extending daily hours in Settings.`;
+        const titles = infeasibleList.map(item => {
+          const tTitle = item.task ? item.task.title : (item.title || 'Task');
+          const reqHrs = item.remaining_unallocated_hours ?? item.remaining_hours ?? 0;
+          return `"${tTitle}" (${reqHrs}h unallocated)`;
+        }).join(', ');
+        infeasibleDesc.textContent = `Warning: The following tasks cannot be accommodated prior to their deadline within your ${dailyCap.toFixed(1)}h/day capacity limit: ${titles}. Consider extending daily hours in Settings.`;
       }
     } else {
       if (infeasibleBanner) infeasibleBanner.classList.add('hidden');
@@ -336,7 +536,7 @@ class StudySprintApp {
     if (!daysGrid) return;
     daysGrid.innerHTML = '';
 
-    const dailyPlan = study_plan.daily_plan || [];
+    const dailyPlan = activePlan.daily_plan || [];
     if (dailyPlan.length === 0) {
       daysGrid.innerHTML = `<div class="empty-day-state">No days available in plan horizon.</div>`;
       return;
@@ -355,16 +555,28 @@ class StudySprintApp {
         sessionsHtml = `<div class="empty-day-state">Free day. No study sessions allocated.</div>`;
       } else {
         day.sessions.forEach(sess => {
+          const matchedTask = (tasks || []).find(t => t.task_id === sess.task_id) || {};
+          const sessTitle = sess.task_title || sess.title || matchedTask.title || 'Study Session';
+          const subColor = sess.subject_color || this.getSubjectColor(sess.subject_id) || '#3B82F6';
+          const splitText = sess.is_split ? (sess.split_part ? `• Split Part ${sess.split_part}` : '• Split Session') : '';
+          const classroomBadge = this.renderClassroomBadgeHtml(
+            sess.source || matchedTask.source,
+            sess.external_url || sess.classroom_url || matchedTask.external_url || matchedTask.classroom_url
+          );
+
           sessionsHtml += `
             <div class="day-session-item">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <div class="session-sub-chip" style="background: ${sess.subject_color || '#3B82F6'}; height: 28px;"></div>
-                <div>
-                  <div style="font-size: 13.5px; font-weight: 600; color: #FFF;">${this.escapeHtml(sess.task_title)}</div>
-                  <div style="font-size: 11px; color: var(--text-muted);">${this.escapeHtml(sess.subject_name)} ${sess.is_split ? `• Split Part ${sess.split_part}` : ''}</div>
+              <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                <div class="session-sub-chip" style="background: ${subColor}; height: 28px;"></div>
+                <div style="min-width: 0;">
+                  <div style="font-size: 13.5px; font-weight: 600; color: var(--text-heading); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <span>${this.escapeHtml(sessTitle)}</span>
+                    ${classroomBadge}
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted);">${this.escapeHtml(sess.subject_name || matchedTask.subject_name || '')} ${splitText}</div>
                 </div>
               </div>
-              <span class="session-duration-badge" style="font-size: 11.5px; padding: 3px 8px;">${sess.allocated_hours.toFixed(1)}h</span>
+              <span class="session-duration-badge" style="font-size: 11.5px; padding: 3px 8px;">${(sess.allocated_hours || 0).toFixed(1)}h</span>
             </div>`;
         });
       }
@@ -374,7 +586,7 @@ class StudySprintApp {
           <div class="day-header-row">
             <div>
               <div class="card-eyebrow">${idx === 0 ? "Today's Schedule" : `Day +${idx}`}</div>
-              <h3 class="day-date-title">${day.date} (${day.day_name})</h3>
+              <h3 class="day-date-title">${this.escapeHtml(day.date)} (${this.escapeHtml(day.day_name)})</h3>
             </div>
             <span class="day-cap-pill ${isFull ? 'full' : ''}">${alloc.toFixed(1)} / ${dailyCap.toFixed(1)}h</span>
           </div>
@@ -393,12 +605,83 @@ class StudySprintApp {
   }
 
   // =========================================================================
-  // TASKS RENDERING & FILTERING
+  // TASKS RENDERING & FILTERING (SUBJECT FOLDERS + ALL TASKS)
   // =========================================================================
+  setTaskLayoutMode(mode) {
+    this.state.taskLayoutMode = mode === 'list' ? 'list' : 'folders';
+    if (this.state.taskLayoutMode === 'list') {
+      this.state.activeFolderSubjectId = null;
+    }
+    this.renderTasks();
+  }
+
+  openSubjectFolder(subjectId) {
+    this.state.taskLayoutMode = 'folders';
+    this.state.activeFolderSubjectId = subjectId;
+    this.renderTasks();
+  }
+
+  closeSubjectFolder() {
+    this.state.activeFolderSubjectId = null;
+    this.renderTasks();
+  }
+
+  openSubjectFromSubjectsTab(subjectId) {
+    this.state.taskLayoutMode = 'folders';
+    this.state.activeFolderSubjectId = subjectId;
+    this.switchTab('tasks');
+    this.renderTasks();
+  }
+
+  toggleFolderCompletedSection() {
+    this.toggleFolderGroup('completed');
+  }
+
+  toggleFolderGroup(groupKey) {
+    if (!this.state.folderCollapsedGroups) {
+      this.state.folderCollapsedGroups = { overdue: false, upcoming: false, completed: true };
+    }
+    const next = !this.state.folderCollapsedGroups[groupKey];
+    this.state.folderCollapsedGroups[groupKey] = next;
+    if (groupKey === 'completed') {
+      this.state.folderCompletedCollapsed = next;
+    }
+    this.renderTasks();
+  }
+
   setTaskFilterView(view) {
-    this.state.taskFilterView = view;
-    document.getElementById('btn-view-pending').classList.toggle('active', view === 'pending');
-    document.getElementById('btn-view-completed').classList.toggle('active', view === 'completed');
+    const normalized = ['all', 'pending', 'missing', 'completed'].includes(view) ? view : 'pending';
+    this.state.taskFilterView = normalized;
+    const pillIds = {
+      all: 'btn-view-all',
+      pending: 'btn-view-pending',
+      missing: 'btn-view-missing',
+      completed: 'btn-view-completed'
+    };
+    Object.entries(pillIds).forEach(([key, id]) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('active', normalized === key);
+    });
+    if (normalized === 'completed' || normalized === 'all') {
+      this.state.folderCompletedCollapsed = false;
+      if (this.state.folderCollapsedGroups) {
+        this.state.folderCollapsedGroups.completed = false;
+      }
+    }
+    this.renderTasks();
+  }
+
+  matchesTaskStatusView(task, view) {
+    if (!task) return false;
+    if (view === 'all') return true;
+    if (view === 'completed') return task.status === 'completed';
+    if (view === 'missing') {
+      return task.status === 'pending' && (Boolean(task.is_missing) || this.isTaskOverdue(task));
+    }
+    return task.status === 'pending';
+  }
+
+  onTaskFilterChange() {
     this.renderTasks();
   }
 
@@ -408,35 +691,29 @@ class StudySprintApp {
     this.renderTasks();
   }
 
-  renderTasks() {
-    const { tasks, subjects, taskFilterView, searchQuery } = this.state;
-    const filterSub = document.getElementById('filter-subject-select').value;
-    const filterType = document.getElementById('filter-type-select').value;
-    const sortBy = document.getElementById('sort-task-select').value;
+  getTodayIsoDate() {
+    return this.state.date || new Date().toISOString().split('T')[0];
+  }
 
-    // Update subjects dropdown in filter island
-    this.updateSubjectDropdowns();
+  isTaskOverdue(task) {
+    if (!task || task.status !== 'pending' || !task.deadline) return false;
+    return String(task.deadline) < this.getTodayIsoDate();
+  }
 
-    // Counts for tabs
-    const pendingCount = tasks.filter(t => t.status === 'pending').length;
-    const completedCount = tasks.filter(t => t.status === 'completed').length;
-    document.getElementById('tab-badge-pending').textContent = pendingCount;
-    document.getElementById('tab-badge-completed').textContent = completedCount;
+  matchesTaskFilters(task, { filterSub = 'ALL', filterType = 'ALL', filterSource = 'ALL', searchQuery = '' } = {}) {
+    const matchSub = (filterSub === 'ALL' || task.subject_id === filterSub);
+    const matchType = (filterType === 'ALL' || task.task_type === filterType);
+    const taskSource = (task.source || 'manual').toLowerCase();
+    const matchSource = (filterSource === 'ALL' || taskSource === filterSource);
+    const matchSearch = (!searchQuery ||
+      (task.title && task.title.toLowerCase().includes(searchQuery)) ||
+      (task.subject_name && task.subject_name.toLowerCase().includes(searchQuery)) ||
+      (task.description && task.description.toLowerCase().includes(searchQuery)));
+    return matchSub && matchType && matchSource && matchSearch;
+  }
 
-    // Filter tasks
-    let filtered = tasks.filter(t => {
-      const matchStatus = t.status === taskFilterView;
-      const matchSub = (filterSub === 'ALL' || t.subject_id === filterSub);
-      const matchType = (filterType === 'ALL' || t.task_type === filterType);
-      const matchSearch = (!searchQuery || 
-        t.title.toLowerCase().includes(searchQuery) || 
-        t.subject_name.toLowerCase().includes(searchQuery) ||
-        (t.description && t.description.toLowerCase().includes(searchQuery)));
-      return matchStatus && matchSub && matchType && matchSearch;
-    });
-
-    // Sorting
-    filtered.sort((a, b) => {
+  sortTasksList(list, sortBy) {
+    return [...list].sort((a, b) => {
       if (sortBy === 'priority_desc') {
         return (parseFloat(b.priority_score) || 0) - (parseFloat(a.priority_score) || 0);
       } else if (sortBy === 'deadline_asc') {
@@ -448,93 +725,428 @@ class StudySprintApp {
       }
       return 0;
     });
+  }
+
+  createTaskCardElement(task) {
+    const shell = document.createElement('div');
+    shell.className = 'bezel-shell task-card-shell';
+
+    const prio = Math.round(parseFloat(task.priority_score) || 0);
+    let tierClass = 'tier-low';
+    if (prio >= 70) tierClass = 'tier-high';
+    else if (prio >= 40) tierClass = 'tier-med';
+
+    const isCompleted = task.status === 'completed';
+    const isMissing = !isCompleted && Boolean(task.is_missing);
+    const isOverdue = !isCompleted && this.isTaskOverdue(task);
+    const isMissingOrOverdue = isMissing || isOverdue;
+    const missingLabel = isMissing ? 'Missing' : 'Overdue';
+    const subColor = task.subject_color || this.getSubjectColor(task.subject_id) || '#6366f1';
+    const classroomBadge = this.renderClassroomBadgeHtml(task.source, task.external_url || task.classroom_url);
+    const safeClassroomUrl = this.getSafeExternalUrl(task.external_url || task.classroom_url);
+    const classroomActionBtn = safeClassroomUrl
+      ? `<a class="btn-classroom-link" href="${this.escapeHtml(safeClassroomUrl)}" target="_blank" rel="noopener noreferrer" title="Open Assignment in Google Classroom">Open in Classroom ↗</a>`
+      : '';
+    const safeDraftUrl = this.getSafeExternalUrl(task.solution_doc_url);
+    const aiDraftBtn = safeDraftUrl
+      ? `<a class="btn-ai-draft-link" href="${this.escapeHtml(safeDraftUrl)}" target="_blank" rel="noopener noreferrer" title="Open AI Solution Draft in Google Docs">Open AI Draft ↗</a>`
+      : '';
+    const estHours = parseFloat(task.estimated_hours || 0).toFixed(1);
+    const remHours = parseFloat(task.remaining_hours ?? task.estimated_hours ?? 0).toFixed(1);
+
+    shell.innerHTML = `
+      <div class="bezel-core task-card-core">
+        <div class="task-top-meta">
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <span class="subject-badge-pill">
+              <span class="subject-dot" style="background: ${subColor};"></span>
+              ${this.escapeHtml(task.subject_name || 'Uncategorized')}
+            </span>
+            ${classroomBadge}
+          </div>
+          <span class="priority-score-pill ${tierClass}">
+            <span>Priority</span>
+            <strong>${prio}</strong>
+          </span>
+        </div>
+
+        <div class="task-main-info">
+          <h3 class="task-title" style="${isCompleted ? 'text-decoration: line-through; opacity: 0.72;' : ''}">${this.escapeHtml(task.title)}</h3>
+          <div class="task-top-badges">
+            <span class="task-meta-badge">Due: ${this.escapeHtml(task.deadline || 'No due date')}</span>
+            <span class="task-meta-badge is-hours" title="${remHours}h remaining of ${estHours}h">${estHours}h est.</span>
+            ${isMissingOrOverdue ? `<span class="task-meta-badge is-overdue">${missingLabel}</span>` : ''}
+          </div>
+          <p class="task-desc">${this.escapeHtml(task.description || 'No additional topics specified.')}</p>
+        </div>
+
+        <div class="task-specs-row">
+          <div class="spec-item">
+            <span class="spec-label">Type</span>
+            <span class="spec-val">${this.escapeHtml(task.task_type || 'Assignment')}</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">Difficulty</span>
+            <span class="spec-val">Lvl ${task.difficulty || 3}/5</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">Status</span>
+            <span class="spec-val">${isCompleted ? 'Completed' : (isMissingOrOverdue ? 'Overdue' : 'Active')}</span>
+          </div>
+        </div>
+
+        <div class="task-bottom-actions">
+          <div class="task-action-links">
+            ${classroomActionBtn}
+            ${aiDraftBtn}
+            <button class="btn-explain-trigger" onclick="app.openScoreExplainModal('${this.escapeHtml(task.task_id)}')">
+              <span>Why this score?</span>
+              <span>↗</span>
+            </button>
+          </div>
+
+          <div class="task-btn-cluster">
+            ${isCompleted ? `
+              <button class="btn-reopen-pill" onclick="app.reopenTask('${this.escapeHtml(task.task_id)}')">
+                <span>Reopen</span>
+              </button>
+            ` : `
+              <button type="button" class="btn-focus-trigger" title="Start Pomodoro Focus Timer" onclick="app.openFocusTimer('${this.escapeHtml(task.task_id)}')">
+                <span>Start Focus</span>
+              </button>
+              <button class="btn-complete-pill" onclick="app.completeTask('${this.escapeHtml(task.task_id)}')">
+                <span>Complete</span>
+                <span>✓</span>
+              </button>
+            `}
+            <button class="btn-delete-icon" title="Delete Task" onclick="app.deleteTask('${this.escapeHtml(task.task_id)}')">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>`;
+
+    return shell;
+  }
+
+  renderTasks() {
+    const { tasks, subjects, taskFilterView, searchQuery, taskLayoutMode, activeFolderSubjectId } = this.state;
+    const filterSubEl = document.getElementById('filter-subject-select');
+    const filterTypeEl = document.getElementById('filter-type-select');
+    const filterSourceEl = document.getElementById('filter-source-select');
+    const sortByEl = document.getElementById('sort-task-select');
+
+    const filterSub = filterSubEl ? filterSubEl.value : 'ALL';
+    const filterType = filterTypeEl ? filterTypeEl.value : 'ALL';
+    const filterSource = filterSourceEl ? filterSourceEl.value : 'ALL';
+    const sortBy = sortByEl ? sortByEl.value : 'priority_desc';
+
+    // Update subjects dropdown in filter island
+    this.updateSubjectDropdowns();
+
+    // Sync layout mode pills
+    const btnFolders = document.getElementById('btn-tasks-mode-folders');
+    const btnList = document.getElementById('btn-tasks-mode-list');
+    if (btnFolders) btnFolders.classList.toggle('active', taskLayoutMode === 'folders');
+    if (btnList) btnList.classList.toggle('active', taskLayoutMode === 'list');
+
+    // Counts for status tabs
+    const allCount = tasks.length;
+    const pendingCount = tasks.filter(t => t.status === 'pending').length;
+    const missingCount = tasks.filter(t => this.matchesTaskStatusView(t, 'missing')).length;
+    const completedCount = tasks.filter(t => t.status === 'completed').length;
+    const badgeAll = document.getElementById('tab-badge-all');
+    const badgePending = document.getElementById('tab-badge-pending');
+    const badgeMissing = document.getElementById('tab-badge-missing');
+    const badgeCompleted = document.getElementById('tab-badge-completed');
+    if (badgeAll) badgeAll.textContent = allCount;
+    if (badgePending) badgePending.textContent = pendingCount;
+    if (badgeMissing) badgeMissing.textContent = missingCount;
+    if (badgeCompleted) badgeCompleted.textContent = completedCount;
 
     const container = document.getElementById('tasks-list-container');
+    const breadcrumbBar = document.getElementById('folder-breadcrumb-bar');
     if (!container) return;
+
+    if (taskLayoutMode === 'list') {
+      if (breadcrumbBar) breadcrumbBar.classList.add('hidden');
+      container.classList.remove('is-folders-mode', 'is-folder-detail-mode');
+      container.innerHTML = '';
+
+      let filtered = tasks.filter(t =>
+        this.matchesTaskStatusView(t, taskFilterView) &&
+        this.matchesTaskFilters(t, { filterSub, filterType, filterSource, searchQuery })
+      );
+      filtered = this.sortTasksList(filtered, sortBy);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="empty-day-state" style="grid-column: 1 / -1; padding: 60px 0;">
+            <span>No tasks found matching current filters.</span>
+          </div>`;
+        return;
+      }
+
+      filtered.forEach(task => container.appendChild(this.createTaskCardElement(task)));
+      return;
+    }
+
+    // FOLDERS MODE
+    const subjectIds = new Set(subjects.map(s => s.subject_id));
+    if (activeFolderSubjectId !== null) {
+      const isUncat = activeFolderSubjectId === '__uncategorized__';
+      const hasUncatTasks = tasks.some(t => !t.subject_id || !subjectIds.has(t.subject_id));
+      if ((!isUncat && !subjectIds.has(activeFolderSubjectId)) || (isUncat && !hasUncatTasks)) {
+        this.state.activeFolderSubjectId = null;
+      }
+    }
+
+    if (this.state.activeFolderSubjectId !== null) {
+      this.renderOpenSubjectFolder({
+        container,
+        breadcrumbBar,
+        folderId: this.state.activeFolderSubjectId,
+        subjectIds,
+        filterType,
+        filterSource,
+        searchQuery,
+        sortBy,
+        taskFilterView
+      });
+    } else {
+      this.renderSubjectFoldersGrid({
+        container,
+        breadcrumbBar,
+        subjectIds,
+        filterSub,
+        filterType,
+        filterSource,
+        searchQuery,
+        taskFilterView
+      });
+    }
+  }
+
+  renderSubjectFoldersGrid({ container, breadcrumbBar, subjectIds, filterSub, filterType, filterSource, searchQuery, taskFilterView }) {
+    if (breadcrumbBar) breadcrumbBar.classList.add('hidden');
+    container.classList.remove('is-folder-detail-mode');
+    container.classList.add('is-folders-mode');
     container.innerHTML = '';
 
-    if (filtered.length === 0) {
+    const { tasks, subjects } = this.state;
+    const folders = subjects.map(sub => ({
+      id: sub.subject_id,
+      name: sub.name,
+      icon: sub.icon || '📚',
+      color: sub.color || '#3B82F6',
+      isUncategorized: false,
+      tasks: tasks.filter(t => t.subject_id === sub.subject_id)
+    }));
+
+    const uncategorizedTasks = tasks.filter(t => !t.subject_id || !subjectIds.has(t.subject_id));
+    if (uncategorizedTasks.length > 0) {
+      folders.push({
+        id: '__uncategorized__',
+        name: 'Uncategorized',
+        icon: '🗂️',
+        color: '#64748B',
+        isUncategorized: true,
+        tasks: uncategorizedTasks
+      });
+    }
+
+    const hasActiveFilter = (filterSub !== 'ALL' || filterType !== 'ALL' || filterSource !== 'ALL' || Boolean(searchQuery));
+    const visibleFolders = folders.filter(folder => {
+      if (filterSub !== 'ALL') {
+        if (folder.isUncategorized) return false;
+        if (folder.id !== filterSub) return false;
+      }
+      const matchingTasks = folder.tasks.filter(t =>
+        this.matchesTaskFilters(t, { filterSub: 'ALL', filterType, filterSource, searchQuery })
+      );
+      if (hasActiveFilter && matchingTasks.length === 0) return false;
+      if (taskFilterView === 'missing') {
+        return matchingTasks.some(t => this.matchesTaskStatusView(t, 'missing'));
+      }
+      if (taskFilterView === 'completed' && !hasActiveFilter) {
+        const hasCompleted = matchingTasks.some(t => t.status === 'completed');
+        if (!hasCompleted && folder.tasks.length > 0) return false;
+      }
+      return true;
+    });
+
+    if (visibleFolders.length === 0) {
       container.innerHTML = `
         <div class="empty-day-state" style="grid-column: 1 / -1; padding: 60px 0;">
-          <span>No tasks found matching current filters.</span>
+          <span>No subject folders match the current filters.</span>
         </div>`;
       return;
     }
 
-    filtered.forEach(task => {
+    visibleFolders.forEach(folder => {
+      const matching = folder.tasks.filter(t =>
+        this.matchesTaskFilters(t, { filterSub: 'ALL', filterType, filterSource, searchQuery })
+      );
+      const viewMatching = matching.filter(t => this.matchesTaskStatusView(t, taskFilterView));
+      const pendingTasks = matching.filter(t => t.status === 'pending');
+      const missingOrOverdueCount = pendingTasks.filter(t => Boolean(t.is_missing) || this.isTaskOverdue(t)).length;
+      const classroomCount = matching.filter(t => (t.source || 'manual').toLowerCase() === 'classroom' && t.status === 'pending').length;
+      const hoursSource = taskFilterView === 'completed' ? viewMatching : pendingTasks;
+      const totalEstimatedHours = hoursSource.reduce((sum, t) => sum + (parseFloat(t.estimated_hours) || 0), 0);
+
+      const upcomingDeadlines = pendingTasks
+        .map(t => t.deadline)
+        .filter(Boolean)
+        .sort();
+      const nextDue = upcomingDeadlines.length > 0 ? upcomingDeadlines[0] : '';
+
       const shell = document.createElement('div');
-      shell.className = 'bezel-shell task-card-shell';
-
-      const prio = Math.round(parseFloat(task.priority_score) || 0);
-      let tierClass = 'tier-low';
-      if (prio >= 70) tierClass = 'tier-high';
-      else if (prio >= 40) tierClass = 'tier-med';
-
-      const isCompleted = task.status === 'completed';
+      shell.className = 'bezel-shell subject-folder-card';
+      shell.setAttribute('data-folder-id', folder.id);
+      shell.onclick = () => this.openSubjectFolder(folder.id);
 
       shell.innerHTML = `
-        <div class="bezel-core task-card-core">
-          <div class="task-top-meta">
-            <span class="subject-badge-pill">
-              <span class="subject-dot" style="background: ${task.subject_color || '#3B82F6'};"></span>
-              ${this.escapeHtml(task.subject_name)}
+        <div class="bezel-core subject-folder-core">
+          <div class="folder-accent-bar" style="background: ${folder.color};"></div>
+          <div>
+            <div class="folder-card-top">
+              <div class="folder-icon-cluster">
+                <div class="folder-glyph" style="border-color: ${folder.color}40; background: ${folder.color}14;">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="${folder.color}" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <span class="folder-subject-dot" style="background: ${folder.color};"></span>
+              </div>
+              <span class="folder-open-arrow">Open →</span>
+            </div>
+            <h3 class="folder-title" style="margin-top: 10px;">${this.escapeHtml(folder.name)}</h3>
+          </div>
+
+          <div class="folder-badges-row">
+            <span class="folder-pill is-pending">${pendingTasks.length} pending</span>
+            <span class="folder-pill is-hours">${totalEstimatedHours.toFixed(1)}h est.</span>
+            ${missingOrOverdueCount > 0 ? `<span class="folder-pill is-overdue">${missingOrOverdueCount} missing</span>` : ''}
+            ${classroomCount > 0 ? `<span class="folder-pill is-classroom">${classroomCount} Classroom</span>` : ''}
+          </div>
+
+          <div class="folder-card-footer">
+            <span class="folder-next-due ${nextDue ? '' : 'is-caught-up'}">
+              ${nextDue ? `Next due ${this.escapeHtml(nextDue)}` : 'All caught up'}
             </span>
-            <span class="priority-score-pill ${tierClass}">
-              <span>Score:</span>
-              <strong>${prio}</strong>
-            </span>
-          </div>
-
-          <div class="task-main-info">
-            <h3 class="task-title" style="${isCompleted ? 'text-decoration: line-through; opacity: 0.75;' : ''}">${this.escapeHtml(task.title)}</h3>
-            <p class="task-desc">${this.escapeHtml(task.description || 'No additional topics specified.')}</p>
-          </div>
-
-          <div class="task-specs-row">
-            <div class="spec-item">
-              <span class="spec-label">Deadline</span>
-              <span class="spec-val">${task.deadline}</span>
-            </div>
-            <div class="spec-item">
-              <span class="spec-label">Type</span>
-              <span class="spec-val">${task.task_type}</span>
-            </div>
-            <div class="spec-item">
-              <span class="spec-label">Workload</span>
-              <span class="spec-val">${parseFloat(task.remaining_hours || 0).toFixed(1)} / ${parseFloat(task.estimated_hours || 0).toFixed(1)}h</span>
-            </div>
-            <div class="spec-item">
-              <span class="spec-label">Difficulty</span>
-              <span class="spec-val">Lvl ${task.difficulty}/5</span>
-            </div>
-          </div>
-
-          <div class="task-bottom-actions">
-            <button class="btn-explain-trigger" onclick="app.openScoreExplainModal('${task.task_id}')">
-              <span>Why this score?</span>
-              <span>↗</span>
-            </button>
-
-            <div class="task-btn-cluster">
-              ${isCompleted ? `
-                <button class="btn-reopen-pill" onclick="app.reopenTask('${task.task_id}')">
-                  <span>Reopen</span>
-                </button>
-              ` : `
-                <button class="btn-complete-pill" onclick="app.completeTask('${task.task_id}')">
-                  <span>Complete</span>
-                  <span>✓</span>
-                </button>
-              `}
-              <button class="btn-delete-icon" title="Delete Task" onclick="app.deleteTask('${task.task_id}')">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-              </button>
-            </div>
+            <span class="folder-open-arrow">${matching.length} total</span>
           </div>
         </div>`;
 
       container.appendChild(shell);
     });
+  }
+
+  renderOpenSubjectFolder({ container, breadcrumbBar, folderId, subjectIds, filterType, filterSource, searchQuery, sortBy, taskFilterView = 'pending' }) {
+    const { tasks, subjects } = this.state;
+    const isUncat = folderId === '__uncategorized__';
+    const subject = isUncat ? null : subjects.find(s => s.subject_id === folderId);
+    const folderName = subject ? subject.name : 'Uncategorized';
+    const folderIcon = subject ? (subject.icon || '📚') : '🗂️';
+    const folderColor = subject ? (subject.color || '#3B82F6') : '#64748B';
+
+    if (breadcrumbBar) {
+      breadcrumbBar.classList.remove('hidden');
+      const addTargetAttr = subject ? `'${this.escapeHtml(subject.subject_id)}'` : 'null';
+      const addLabel = subject ? `+ Add Task to ${this.escapeHtml(folderName)}` : '+ Add Task';
+      breadcrumbBar.innerHTML = `
+        <div class="folder-breadcrumb-left">
+          <button type="button" id="btn-folder-back" class="folder-back-btn" onclick="app.closeSubjectFolder()">
+            <span>← All Folders</span>
+          </button>
+          <span class="folder-crumb-sep">/</span>
+          <span class="folder-crumb-current">
+            <span class="subject-dot" style="background: ${folderColor};"></span>
+            <span>${this.escapeHtml(folderName)}</span>
+          </span>
+        </div>
+        <button type="button" id="btn-add-task-to-folder" class="btn-island-primary" onclick="app.openNewTaskModal(${addTargetAttr})">
+          <span>${addLabel}</span>
+        </button>`;
+    }
+
+    container.classList.remove('is-folders-mode');
+    container.classList.add('is-folder-detail-mode');
+    container.innerHTML = '';
+
+    const folderTasks = tasks.filter(t => {
+      const inFolder = isUncat ? (!t.subject_id || !subjectIds.has(t.subject_id)) : (t.subject_id === folderId);
+      if (!inFolder) return false;
+      const matchesMeta = this.matchesTaskFilters(t, { filterSub: 'ALL', filterType, filterSource, searchQuery });
+      if (!matchesMeta) return false;
+      if (taskFilterView === 'missing') return this.matchesTaskStatusView(t, 'missing');
+      if (taskFilterView === 'completed') return t.status === 'completed';
+      return true;
+    });
+
+    if (folderTasks.length === 0) {
+      container.innerHTML = `
+        <div class="empty-day-state" style="padding: 60px 0;">
+          <span>No tasks in ${this.escapeHtml(folderName)} matching current filters.</span>
+        </div>`;
+      return;
+    }
+
+    const overdue = this.sortTasksList(
+      folderTasks.filter(t => t.status === 'pending' && (Boolean(t.is_missing) || this.isTaskOverdue(t))),
+      sortBy
+    );
+    const upcoming = this.sortTasksList(
+      folderTasks.filter(t => t.status === 'pending' && !Boolean(t.is_missing) && !this.isTaskOverdue(t)),
+      sortBy
+    );
+    const completed = this.sortTasksList(
+      folderTasks.filter(t => t.status === 'completed'),
+      sortBy
+    );
+
+    const collapsedMap = this.state.folderCollapsedGroups || {
+      overdue: false,
+      upcoming: false,
+      completed: this.state.folderCompletedCollapsed
+    };
+
+    const renderGroup = (groupKey, title, items, { isOverdue = false, collapsed = false } = {}) => {
+      if (items.length === 0) return;
+      const section = document.createElement('div');
+      section.className = 'folder-group-section';
+
+      const header = document.createElement('div');
+      header.className = 'folder-group-header';
+      header.innerHTML = `
+        <button type="button" class="folder-group-title-btn" onclick="app.toggleFolderGroup('${groupKey}')">
+          <span>${collapsed ? '▸' : '▾'}</span>
+          <span>${this.escapeHtml(title)}</span>
+          <span class="folder-group-count ${isOverdue ? 'is-overdue' : ''}">${items.length}</span>
+        </button>`;
+      section.appendChild(header);
+
+      if (!collapsed) {
+        const grid = document.createElement('div');
+        grid.className = 'folder-group-grid';
+        items.forEach(t => grid.appendChild(this.createTaskCardElement(t)));
+        section.appendChild(grid);
+      }
+      container.appendChild(section);
+    };
+
+    renderGroup('overdue', 'Overdue / Missing', overdue, {
+      isOverdue: true,
+      collapsed: Boolean(collapsedMap.overdue)
+    });
+    if (taskFilterView !== 'missing' && taskFilterView !== 'completed') {
+      renderGroup('upcoming', 'Upcoming / Active', upcoming, {
+        collapsed: Boolean(collapsedMap.upcoming)
+      });
+    }
+    if (taskFilterView !== 'missing') {
+      renderGroup('completed', 'Completed', completed, {
+        collapsed: taskFilterView === 'completed' ? false : Boolean(collapsedMap.completed)
+      });
+    }
   }
 
   updateSubjectDropdowns() {
@@ -582,7 +1194,9 @@ class StudySprintApp {
 
     subjects.forEach(sub => {
       const shell = document.createElement('div');
-      shell.className = 'bezel-shell';
+      shell.className = 'bezel-shell subject-card-clickable';
+      shell.setAttribute('data-subject-id', sub.subject_id);
+      shell.onclick = () => this.openSubjectFromSubjectsTab(sub.subject_id);
 
       // Find analytics for this subject
       const analytics = subject_analytics.find(a => a.subject_id === sub.subject_id) || {};
@@ -599,7 +1213,7 @@ class StudySprintApp {
               <div class="sub-icon-avatar" style="border: 1px solid ${sub.color || '#3B82F6'}40;">
                 <span>${sub.icon || '📚'}</span>
               </div>
-              <button class="btn-delete-icon" title="Delete Subject" onclick="app.deleteSubject('${sub.subject_id}')">
+              <button class="btn-delete-icon" title="Delete Subject" onclick="event.stopPropagation(); app.deleteSubject('${this.escapeHtml(sub.subject_id)}')">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -632,563 +1246,9 @@ class StudySprintApp {
   }
 
   // =========================================================================
-  // ANALYTICS & CANVAS VISUALIZATIONS
-  // =========================================================================
-  renderAnalyticsInsights() {
-    const container = document.getElementById('insights-container');
-    const { insights } = this.state;
-    if (!container) return;
-    container.innerHTML = '';
-
-    if (!insights || insights.length === 0) {
-      container.innerHTML = `<div class="empty-day-state">Add tasks to unlock automated insights.</div>`;
-      return;
-    }
-
-    const icons = ['⚡', '📊', '🎯', '🔥', '📌'];
-    insights.forEach((ins, idx) => {
-      const card = document.createElement('div');
-      card.className = 'insight-card';
-      card.innerHTML = `
-        <span class="insight-icon">${icons[idx % icons.length]}</span>
-        <p class="insight-text">${this.escapeHtml(ins)}</p>`;
-      container.appendChild(card);
-    });
-  }
-
-  drawRoundRect(ctx, x, y, w, h, radii) {
-    if (typeof ctx.roundRect === 'function') {
-      try {
-        ctx.roundRect(x, y, w, h, radii);
-        return;
-      } catch (e) {}
-    }
-    const r = typeof radii === 'number' ? radii : (Array.isArray(radii) ? radii[0] || 0 : 0);
-    if (!r) {
-      ctx.rect(x, y, w, h);
-      return;
-    }
-    const right = x + w;
-    const bottom = y + h;
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(right, y, right, bottom, r);
-    ctx.arcTo(right, bottom, x, bottom, r);
-    ctx.arcTo(x, bottom, x, y, r);
-    ctx.arcTo(x, y, right, y, r);
-    ctx.closePath();
-  }
-
-  syncCanvas(canvas) {
-    if (!canvas) return { ctx: null, w: 0, h: 0 };
-    const rect = canvas.getBoundingClientRect();
-    const parent = canvas.parentElement;
-    const w = rect.width > 0 ? rect.width : (parent ? parent.clientWidth : 400);
-    const h = rect.height > 0 ? rect.height : (parent ? parent.clientHeight : 260);
-    const finalW = Math.max(Math.round(w), 300);
-    const finalH = Math.max(Math.round(h), 220);
-    if (canvas.width !== finalW || canvas.height !== finalH) {
-      canvas.width = finalW;
-      canvas.height = finalH;
-    }
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, finalW, finalH);
-    return { ctx, w: finalW, h: finalH };
-  }
-
-  renderAnalyticsCharts() {
-    try { this.drawStatusDonut(); } catch (e) { console.error('Donut chart error:', e); }
-    try { this.drawDeadlineProximity(); } catch (e) { console.error('Deadline proximity error:', e); }
-    try { this.drawSubjectWorkload(); } catch (e) { console.error('Subject workload error:', e); }
-    try { this.drawPriorityTiers(); } catch (e) { console.error('Priority tiers error:', e); }
-    try { this.drawPreparationGaps(); } catch (e) { console.error('Prep gaps error:', e); }
-    try { this.drawCompletionHistory(); } catch (e) { console.error('Completion history error:', e); }
-  }
-
-  // 1. Completion Donut
-  drawStatusDonut() {
-    const canvas = document.getElementById('chart-status-donut');
-    const { ctx, w, h } = this.syncCanvas(canvas);
-    if (!ctx) return;
-
-    const { metrics } = this.state;
-    const completed = metrics.completed_tasks || 0;
-    const pending = metrics.pending_tasks || 0;
-    const total = completed + pending;
-
-    const cx = w * 0.42;
-    const cy = h * 0.5;
-    const radius = Math.min(w * 0.22, h * 0.35, 76);
-    const lineWidth = Math.max(Math.round(radius * 0.3), 16);
-
-    if (total === 0) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.lineWidth = lineWidth;
-      ctx.stroke();
-
-      ctx.fillStyle = '#64748B';
-      ctx.font = '13px "Space Grotesk", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('No Tasks', cx, cy + 5);
-      return;
-    }
-
-    const compRatio = completed / total;
-    const compAngle = compRatio * 2 * Math.PI;
-
-    // Draw Pending Arc Track
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, -Math.PI / 2 + compAngle, -Math.PI / 2 + 2 * Math.PI);
-    ctx.strokeStyle = '#3B82F6';
-    ctx.lineWidth = lineWidth;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // Draw Completed Arc
-    if (completed > 0) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + compAngle);
-      ctx.strokeStyle = '#10B981';
-      ctx.lineWidth = lineWidth;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-    }
-
-    // Inner Percentage Text
-    const pct = Math.round(compRatio * 100);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 24px "Space Grotesk", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(`${pct}%`, cx, cy + 4);
-
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '600 10.5px "Space Grotesk", monospace';
-    ctx.fillText('COMPLETED', cx, cy + 20);
-
-    // Legend
-    const legendX = Math.round(w * 0.72);
-    ctx.textAlign = 'left';
-    ctx.font = '12.5px "Plus Jakarta Sans", sans-serif';
-
-    ctx.fillStyle = '#10B981';
-    ctx.beginPath();
-    ctx.arc(legendX + 6, h * 0.42 + 6, 6, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.fillStyle = '#FFF';
-    ctx.fillText(`Done: ${completed}`, legendX + 18, h * 0.42 + 10);
-
-    ctx.fillStyle = '#3B82F6';
-    ctx.beginPath();
-    ctx.arc(legendX + 6, h * 0.58 + 6, 6, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.fillStyle = '#FFF';
-    ctx.fillText(`Pending: ${pending}`, legendX + 18, h * 0.58 + 10);
-  }
-
-  // 2. Deadline Proximity Breakdown
-  drawDeadlineProximity() {
-    const canvas = document.getElementById('chart-deadline-dist');
-    const { ctx, w, h } = this.syncCanvas(canvas);
-    if (!ctx) return;
-
-    const breakdown = this.state.deadline_breakdown || {};
-    const labels = ['Overdue', 'Due Today', 'Due Tomorrow', 'Due 2–7d', 'Later (>7d)'];
-    const keys = ['Overdue', 'Due Today', 'Due Tomorrow', 'Due in 2-7 Days', 'Later (> 7 Days)'];
-    const colors = ['#F43F5E', '#FB7185', '#F59E0B', '#3B82F6', '#8B5CF6'];
-    const values = keys.map(k => breakdown[k] || 0);
-    const maxVal = Math.max(...values, 4);
-
-    const barWidth = Math.min(Math.round((w - 70) / (labels.length * 1.5)), 48);
-    const gap = (w - (barWidth * labels.length)) / (labels.length + 1);
-    const chartBottom = h - 42;
-    const chartHeight = chartBottom - 32;
-
-    labels.forEach((label, i) => {
-      const val = values[i];
-      const barH = (val / maxVal) * chartHeight;
-      const x = gap + i * (barWidth + gap);
-      const y = chartBottom - barH;
-
-      ctx.fillStyle = colors[i];
-      ctx.beginPath();
-      this.drawRoundRect(ctx, x, y, barWidth, Math.max(barH, 4), [6, 6, 0, 0]);
-      ctx.fill();
-
-      // Number on top
-      ctx.fillStyle = '#FFF';
-      ctx.font = '700 12px "Space Grotesk", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(val.toString(), x + barWidth / 2, y - 6);
-
-      // Label below
-      ctx.fillStyle = '#94A3B8';
-      ctx.font = '10px "Space Grotesk", monospace';
-      ctx.fillText(label, x + barWidth / 2, chartBottom + 18);
-    });
-  }
-
-  // 3. Subject Workload Stacked Horizontal Bars
-  drawSubjectWorkload() {
-    const canvas = document.getElementById('chart-subject-workload');
-    const { ctx, w, h } = this.syncCanvas(canvas);
-    if (!ctx) return;
-
-    const { subject_analytics } = this.state;
-    if (!subject_analytics || subject_analytics.length === 0) {
-      ctx.fillStyle = '#64748B';
-      ctx.font = '13px "Space Grotesk", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('No subject workload data available.', w / 2, h / 2);
-      return;
-    }
-
-    const items = subject_analytics.slice(0, 5);
-    const barH = Math.min(Math.round((h - 50) / items.length) - 10, 24);
-    const startY = 24;
-    const gap = 12;
-    const maxTasks = Math.max(...items.map(s => s.total_tasks || 0), 4);
-    const labelW = Math.min(Math.round(w * 0.35), 140);
-    const trackX = labelW + 14;
-    const maxBarW = w - trackX - 35;
-
-    items.forEach((sub, i) => {
-      const y = startY + i * (barH + gap);
-      const total = sub.total_tasks || 0;
-      const comp = sub.completed_tasks || 0;
-      const pend = sub.pending_tasks || 0;
-
-      // Subject Label (safely handles subject_name or name)
-      const rawName = sub.subject_name || sub.name || 'Subject';
-      const name = rawName.length > 15 ? rawName.substring(0, 14) + '…' : rawName;
-
-      ctx.fillStyle = '#E2E8F0';
-      ctx.font = '12px "Plus Jakarta Sans", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(name, 10, y + barH * 0.72);
-
-      const totalW = (total / maxTasks) * maxBarW;
-      const compW = total > 0 ? (comp / total) * totalW : 0;
-      const pendW = totalW - compW;
-
-      // Track background
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-      ctx.beginPath();
-      this.drawRoundRect(ctx, trackX, y, maxBarW, barH, 6);
-      ctx.fill();
-
-      // Completed section (Emerald)
-      if (compW > 0) {
-        ctx.fillStyle = '#10B981';
-        ctx.beginPath();
-        this.drawRoundRect(ctx, trackX, y, compW, barH, pendW === 0 ? 6 : [6, 0, 0, 6]);
-        ctx.fill();
-      }
-
-      // Pending section (Blue)
-      if (pendW > 0) {
-        ctx.fillStyle = '#3B82F6';
-        ctx.beginPath();
-        this.drawRoundRect(ctx, trackX + compW, y, pendW, barH, compW === 0 ? 6 : [0, 6, 6, 0]);
-        ctx.fill();
-      }
-
-      // Value label
-      ctx.fillStyle = '#FFF';
-      ctx.font = '700 11px "Space Grotesk", monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(`${total}`, w - 10, y + barH * 0.72);
-    });
-  }
-
-  // 4. Priority Tiers Breakdown
-  drawPriorityTiers() {
-    const canvas = document.getElementById('chart-priority-tiers');
-    const { ctx, w, h } = this.syncCanvas(canvas);
-    if (!ctx) return;
-
-    const { tasks } = this.state;
-    let high = 0, med = 0, low = 0;
-    (tasks || []).forEach(t => {
-      const p = parseFloat(t.priority_score || 0);
-      if (p >= 70) high++;
-      else if (p >= 40) med++;
-      else low++;
-    });
-
-    const tiers = [
-      { label: 'High (≥70)', count: high, color: '#F43F5E' },
-      { label: 'Medium (40–69)', count: med, color: '#F59E0B' },
-      { label: 'Low (<40)', count: low, color: '#10B981' }
-    ];
-
-    const maxCount = Math.max(high, med, low, 4);
-    const barWidth = Math.min(Math.round((w - 80) / 4), 68);
-    const gap = (w - (barWidth * 3)) / 4;
-    const chartBottom = h - 42;
-    const chartHeight = chartBottom - 32;
-
-    tiers.forEach((t, i) => {
-      const barH = (t.count / maxCount) * chartHeight;
-      const x = gap + i * (barWidth + gap);
-      const y = chartBottom - barH;
-
-      ctx.fillStyle = t.color;
-      ctx.beginPath();
-      this.drawRoundRect(ctx, x, y, barWidth, Math.max(barH, 4), [8, 8, 0, 0]);
-      ctx.fill();
-
-      // Count above
-      ctx.fillStyle = '#FFF';
-      ctx.font = '700 13px "Space Grotesk", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(t.count.toString(), x + barWidth / 2, y - 6);
-
-      // Label below
-      ctx.fillStyle = '#94A3B8';
-      ctx.font = '11px "Space Grotesk", monospace';
-      ctx.fillText(t.label, x + barWidth / 2, chartBottom + 18);
-    });
-  }
-
-  // 5. Preparation Gaps by Subject
-  drawPreparationGaps() {
-    const canvas = document.getElementById('chart-prep-gaps');
-    const { ctx, w, h } = this.syncCanvas(canvas);
-    if (!ctx) return;
-
-    const { subject_analytics } = this.state;
-    if (!subject_analytics || subject_analytics.length === 0) {
-      ctx.fillStyle = '#64748B';
-      ctx.font = '13px "Space Grotesk", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('No subject preparation gap data.', w / 2, h / 2);
-      return;
-    }
-
-    const items = subject_analytics.slice(0, 5);
-    const barH = Math.min(Math.round((h - 50) / items.length) - 10, 22);
-    const startY = 24;
-    const gap = 12;
-    const labelW = Math.min(Math.round(w * 0.35), 140);
-    const trackX = labelW + 14;
-    const maxBarW = w - trackX - 44;
-
-    items.forEach((sub, i) => {
-      const y = startY + i * (barH + gap);
-      const gapVal = Math.round(sub.avg_prep_gap || 0);
-
-      // Subject Label (safely handles subject_name or name)
-      const rawName = sub.subject_name || sub.name || 'Subject';
-      const name = rawName.length > 15 ? rawName.substring(0, 14) + '…' : rawName;
-
-      ctx.fillStyle = '#E2E8F0';
-      ctx.font = '12px "Plus Jakarta Sans", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(name, 10, y + barH * 0.72);
-
-      const fillW = (gapVal / 100) * maxBarW;
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-      ctx.beginPath();
-      this.drawRoundRect(ctx, trackX, y, maxBarW, barH, 6);
-      ctx.fill();
-
-      // Gap fill (Amber/Rose gradient look)
-      ctx.fillStyle = gapVal > 50 ? '#F43F5E' : '#F59E0B';
-      ctx.beginPath();
-      this.drawRoundRect(ctx, trackX, y, Math.max(fillW, 6), barH, 6);
-      ctx.fill();
-
-      ctx.fillStyle = '#FFF';
-      ctx.font = '700 11px "Space Grotesk", monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(`${gapVal}%`, w - 10, y + barH * 0.72);
-    });
-  }
-
-  // 6. Cumulative Completion History Progress Curve
-  drawCompletionHistory() {
-    const canvas = document.getElementById('chart-completion-history');
-    const { ctx, w, h } = this.syncCanvas(canvas);
-    if (!ctx) return;
-
-    const { tasks } = this.state;
-    const completedTasks = (tasks || []).filter(t => t.status === 'completed' && t.completed_at);
-
-    if (completedTasks.length < 2) {
-      ctx.fillStyle = '#64748B';
-      ctx.font = '13px "Space Grotesk", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('Requires at least 2 historical completions to chart velocity curve.', w / 2, h / 2);
-      return;
-    }
-
-    // Sort by completed_at
-    completedTasks.sort((a, b) => a.completed_at.localeCompare(b.completed_at));
-
-    const dates = completedTasks.map(t => t.completed_at.split('T')[0]);
-    const uniqueDates = [...new Set(dates)];
-
-    const points = [];
-    let cum = 0;
-    uniqueDates.forEach((d) => {
-      const count = completedTasks.filter(t => t.completed_at.startsWith(d)).length;
-      cum += count;
-      points.push({ date: d, cum });
-    });
-
-    const padLeft = 44;
-    const padRight = 30;
-    const padBottom = 38;
-    const padTop = 30;
-    const plotW = w - padLeft - padRight;
-    const plotH = h - padBottom - padTop;
-    const maxVal = Math.max(cum, 4);
-
-    // Draw grid lines
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 3; i++) {
-      const y = padTop + (plotH / 3) * i;
-      ctx.beginPath();
-      ctx.moveTo(padLeft, y);
-      ctx.lineTo(w - padRight, y);
-      ctx.stroke();
-
-      const gridVal = Math.round(maxVal - (maxVal / 3) * i);
-      ctx.fillStyle = '#64748B';
-      ctx.font = '10px "Space Grotesk", monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(gridVal.toString(), padLeft - 8, y + 3);
-    }
-
-    // Gradient fill under the curve
-    const gradient = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
-    gradient.addColorStop(0, 'rgba(16, 185, 129, 0.28)');
-    gradient.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
-
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.moveTo(padLeft, padTop + plotH);
-    points.forEach((p, idx) => {
-      const x = padLeft + (idx / Math.max(points.length - 1, 1)) * plotW;
-      const y = padTop + plotH - (p.cum / maxVal) * plotH;
-      ctx.lineTo(x, y);
-    });
-    ctx.lineTo(padLeft + plotW, padTop + plotH);
-    ctx.closePath();
-    ctx.fill();
-
-    // Plot stroke line
-    ctx.strokeStyle = '#10B981';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-
-    points.forEach((p, idx) => {
-      const x = padLeft + (idx / Math.max(points.length - 1, 1)) * plotW;
-      const y = padTop + plotH - (p.cum / maxVal) * plotH;
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-
-    // Draw Milestone Dots
-    points.forEach((p, idx) => {
-      const x = padLeft + (idx / Math.max(points.length - 1, 1)) * plotW;
-      const y = padTop + plotH - (p.cum / maxVal) * plotH;
-
-      ctx.fillStyle = '#10B981';
-      ctx.beginPath();
-      ctx.arc(x, y, 5, 0, 2 * Math.PI);
-      ctx.fill();
-
-      ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath();
-      ctx.arc(x, y, 2.5, 0, 2 * Math.PI);
-      ctx.fill();
-
-      // Label
-      ctx.fillStyle = '#FFF';
-      ctx.font = '700 10.5px "Space Grotesk", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(p.cum.toString(), x, y - 9);
-
-      // Date label below
-      const shortDate = p.date.substring(5); // MM-DD
-      ctx.fillStyle = '#94A3B8';
-      ctx.font = '10px "Space Grotesk", monospace';
-      ctx.fillText(shortDate, x, padTop + plotH + 16);
-    });
-  }
-
-  // =========================================================================
-  // SIMULATOR (OPTION A MATHEMATICAL SCORING)
-  // =========================================================================
-  recalcSimulator() {
-    const uSlider = document.getElementById('sim-slider-u');
-    const dSlider = document.getElementById('sim-slider-d');
-    const prepSlider = document.getElementById('sim-slider-prep');
-    const pSlider = document.getElementById('sim-slider-p');
-
-    if (!uSlider || !dSlider || !prepSlider || !pSlider) return;
-
-    const u = parseFloat(uSlider.value);
-    const dRaw = parseInt(dSlider.value);
-    const prep = parseFloat(prepSlider.value);
-    const pRaw = parseInt(pSlider.value);
-
-    // Normalizations
-    const dNorm = (dRaw / 5.0) * 100.0;
-    const g = 100.0 - prep;
-    const pNorm = (pRaw / 5.0) * 100.0;
-
-    // Formula: 0.30 * U + 0.20 * D + 0.20 * G + 0.30 * P
-    const partU = 0.30 * u;
-    const partD = 0.20 * dNorm;
-    const partG = 0.20 * g;
-    const partP = 0.30 * pNorm;
-    const totalScore = partU + partD + partG + partP;
-
-    // Update display values
-    document.getElementById('sim-val-u').textContent = u.toFixed(1);
-    document.getElementById('sim-val-d').textContent = `${dNorm.toFixed(1)} (Level ${dRaw})`;
-    document.getElementById('sim-val-g').textContent = `${g.toFixed(1)} (Prep: ${prep}%)`;
-    document.getElementById('sim-val-p').textContent = `${pNorm.toFixed(1)} (Level ${pRaw})`;
-
-    document.getElementById('sim-part-u').textContent = partU.toFixed(1);
-    document.getElementById('sim-part-d').textContent = partD.toFixed(1);
-    document.getElementById('sim-part-g').textContent = partG.toFixed(1);
-    document.getElementById('sim-part-p').textContent = partP.toFixed(1);
-
-    const scoreDisplay = document.getElementById('sim-result-score');
-    const tierPill = document.getElementById('sim-result-tier');
-    if (scoreDisplay) scoreDisplay.textContent = totalScore.toFixed(1);
-
-    if (tierPill) {
-      if (totalScore >= 70) {
-        tierPill.textContent = 'High Priority';
-        tierPill.style.background = 'rgba(244, 63, 94, 0.2)';
-        tierPill.style.borderColor = 'rgba(244, 63, 94, 0.4)';
-        tierPill.style.color = '#FDA4AF';
-      } else if (totalScore >= 40) {
-        tierPill.textContent = 'Medium Priority';
-        tierPill.style.background = 'rgba(245, 158, 11, 0.2)';
-        tierPill.style.borderColor = 'rgba(245, 158, 11, 0.4)';
-        tierPill.style.color = '#FCD34D';
-      } else {
-        tierPill.textContent = 'Low Priority';
-        tierPill.style.background = 'rgba(16, 185, 129, 0.2)';
-        tierPill.style.borderColor = 'rgba(16, 185, 129, 0.4)';
-        tierPill.style.color = '#A7F3D0';
-      }
-    }
-  }
-
-  // =========================================================================
   // ACTIONS: TASKS (CREATE, COMPLETE, REOPEN, DELETE)
   // =========================================================================
-  openNewTaskModal() {
+  openNewTaskModal(preselectSubjectId = null) {
     document.getElementById('task-form').reset();
     document.getElementById('form-task-id').value = '';
     document.getElementById('modal-task-title').textContent = 'Add New Study Task';
@@ -1201,6 +1261,12 @@ class StudySprintApp {
 
     this.updateTaskFormSliders();
     this.updateSubjectDropdowns();
+    if (preselectSubjectId) {
+      const subjectSelect = document.getElementById('form-task-subject');
+      if (subjectSelect && Array.from(subjectSelect.options).some(opt => opt.value === preselectSubjectId)) {
+        subjectSelect.value = preselectSubjectId;
+      }
+    }
     document.getElementById('modal-task').classList.remove('hidden');
   }
 
@@ -1246,15 +1312,7 @@ class StudySprintApp {
     };
 
     try {
-      const url = taskId ? `/api/tasks/${taskId}` : '/api/tasks';
-      const method = taskId ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
+      const data = await this.client.saveTask(taskId, payload);
       if (!data.success) throw new Error(data.error || 'Failed to save task');
 
       this.showToast(data.message || 'Task saved successfully!');
@@ -1267,8 +1325,7 @@ class StudySprintApp {
 
   async completeTask(taskId) {
     try {
-      const res = await fetch(`/api/tasks/${taskId}/complete`, { method: 'POST' });
-      const data = await res.json();
+      const data = await this.client.completeTask(taskId);
       if (!data.success) throw new Error(data.error || 'Error marking task complete');
       this.showToast(data.message || 'Task marked complete!');
       await this.fetchData();
@@ -1279,8 +1336,7 @@ class StudySprintApp {
 
   async reopenTask(taskId) {
     try {
-      const res = await fetch(`/api/tasks/${taskId}/reopen`, { method: 'POST' });
-      const data = await res.json();
+      const data = await this.client.reopenTask(taskId);
       if (!data.success) throw new Error(data.error || 'Error reopening task');
       this.showToast(data.message || 'Task reopened!');
       await this.fetchData();
@@ -1292,8 +1348,7 @@ class StudySprintApp {
   async deleteTask(taskId) {
     if (!confirm('Are you sure you want to permanently delete this task?')) return;
     try {
-      const res = await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await this.client.deleteTask(taskId);
       if (!data.success) throw new Error(data.error || 'Error deleting task');
       this.showToast('Task deleted successfully.');
       await this.fetchData();
@@ -1327,14 +1382,7 @@ class StudySprintApp {
 
     const payload = { name, color, icon, description: desc };
     try {
-      const url = subId ? `/api/subjects/${subId}` : '/api/subjects';
-      const method = subId ? 'PUT' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
+      const data = await this.client.saveSubject(subId, payload);
       if (!data.success) throw new Error(data.error || 'Error saving subject');
 
       this.showToast(data.message || 'Subject saved successfully!');
@@ -1348,12 +1396,10 @@ class StudySprintApp {
   async deleteSubject(subjectId) {
     if (!confirm('Are you sure you want to delete this course subject?')) return;
     try {
-      const res = await fetch(`/api/subjects/${subjectId}?force=false`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await this.client.deleteSubject(subjectId, false);
       if (!data.success) {
         if (confirm(`${data.error}\nDo you want to delete this subject and all its associated tasks?`)) {
-          const resForce = await fetch(`/api/subjects/${subjectId}?force=true`, { method: 'DELETE' });
-          const dataForce = await resForce.json();
+          const dataForce = await this.client.deleteSubject(subjectId, true);
           if (!dataForce.success) throw new Error(dataForce.error);
           this.showToast('Subject and associated tasks deleted.');
           await this.fetchData();
@@ -1421,9 +1467,35 @@ class StudySprintApp {
   }
 
   // =========================================================================
-  // SETTINGS & SEEDING ACTIONS
+  // SETTINGS, CLASSROOM SYNC, FOCUS TIMER, ICS & WHAT-IF SIMULATOR
   // =========================================================================
+  getSubjectColor(subjectId) {
+    const sub = (this.state.subjects || []).find(s => s.subject_id === subjectId);
+    return sub && sub.color ? sub.color : '#3B82F6';
+  }
+
+  getSafeExternalUrl(url) {
+    const trimmed = String(url || '').trim();
+    if (!trimmed || !/^https?:\/\//i.test(trimmed)) return '';
+    return trimmed;
+  }
+
+  renderClassroomBadgeHtml(source, externalUrl) {
+    if (String(source || '').toLowerCase() !== 'classroom') return '';
+    const safeUrl = this.getSafeExternalUrl(externalUrl);
+    const linkHtml = safeUrl
+      ? `<a class="classroom-ext-link" href="${this.escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" title="Open in Google Classroom" aria-label="Open in Google Classroom">↗</a>`
+      : '';
+    return `<span class="classroom-badge-group"><span class="classroom-badge-chip">Classroom</span>${linkHtml}</span>`;
+  }
+
+  markSettingsDirty() {
+    this.state.settingsDirty = true;
+  }
+
   renderSettingsValues() {
+    if (this.state.settingsDirty) return;
+
     const s = this.state.settings || {};
     const dailyHours = s.daily_study_hours || 4.0;
     const horizon = s.planning_horizon_days || 7;
@@ -1441,6 +1513,117 @@ class StudySprintApp {
     const prevHor = document.getElementById('setting-horizon-preview');
     if (prevH) prevH.textContent = `${parseFloat(dailyHours).toFixed(1)} hrs`;
     if (prevHor) prevHor.textContent = `${horizon} days`;
+
+    // Classroom Auto-Sync settings
+    const elAuto = document.getElementById('setting-classroom-auto-sync');
+    const elInt = document.getElementById('setting-classroom-interval');
+    const elComp = document.getElementById('setting-classroom-auto-complete');
+    const elAi = document.getElementById('setting-classroom-ai-estimate');
+
+    if (elAuto) elAuto.checked = s.classroom_auto_sync !== false;
+    if (elInt) elInt.value = String(s.classroom_sync_interval_min || 15);
+    if (elComp) elComp.checked = s.classroom_auto_complete !== false;
+    if (elAi) elAi.checked = s.classroom_ai_estimate !== false;
+
+    const rawMap = s.classroom_subject_map && typeof s.classroom_subject_map === 'object' ? s.classroom_subject_map : {};
+    this.state.classroomSubjectMapDraft = Object.entries(rawMap).map(([course, subjectId]) => ({
+      course: String(course || ''),
+      subjectId: String(subjectId || '')
+    }));
+    this.renderClassroomMappingList();
+  }
+
+  renderClassroomMappingList() {
+    const listEl = document.getElementById('classroom-subject-map-list');
+    if (!listEl) return;
+
+    const draft = this.state.classroomSubjectMapDraft || [];
+    const subjects = this.state.subjects || [];
+
+    if (draft.length === 0) {
+      listEl.innerHTML = `<div class="classroom-map-empty">No custom mappings yet. Unmapped Classroom courses are auto-created cleanly as subjects.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = '';
+    draft.forEach((row, idx) => {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'classroom-map-row';
+
+      const courseInput = document.createElement('input');
+      courseInput.type = 'text';
+      courseInput.className = 'form-input';
+      courseInput.placeholder = 'Classroom Course Name';
+      courseInput.value = row.course || '';
+      courseInput.addEventListener('input', (e) => {
+        this.state.classroomSubjectMapDraft[idx].course = e.target.value;
+        this.markSettingsDirty();
+      });
+
+      const subjectSelect = document.createElement('select');
+      subjectSelect.className = 'dropdown-filter';
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = 'Select Subject...';
+      subjectSelect.appendChild(defaultOpt);
+
+      subjects.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.subject_id;
+        opt.textContent = s.name;
+        subjectSelect.appendChild(opt);
+      });
+
+      if (row.subjectId) {
+        const matched = subjects.find(s => s.subject_id === row.subjectId || s.name.toLowerCase() === row.subjectId.toLowerCase());
+        subjectSelect.value = matched ? matched.subject_id : '';
+      }
+
+      subjectSelect.addEventListener('change', (e) => {
+        this.state.classroomSubjectMapDraft[idx].subjectId = e.target.value;
+        this.markSettingsDirty();
+      });
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn-delete-icon';
+      removeBtn.title = 'Remove mapping';
+      removeBtn.innerHTML = '&times;';
+      removeBtn.addEventListener('click', () => this.removeClassroomMappingRow(idx));
+
+      rowEl.appendChild(courseInput);
+      rowEl.appendChild(subjectSelect);
+      rowEl.appendChild(removeBtn);
+      listEl.appendChild(rowEl);
+    });
+  }
+
+  addClassroomMappingRow() {
+    if (!Array.isArray(this.state.classroomSubjectMapDraft)) {
+      this.state.classroomSubjectMapDraft = [];
+    }
+    this.state.classroomSubjectMapDraft.push({ course: '', subjectId: '' });
+    this.markSettingsDirty();
+    this.renderClassroomMappingList();
+  }
+
+  removeClassroomMappingRow(idx) {
+    if (!Array.isArray(this.state.classroomSubjectMapDraft)) return;
+    this.state.classroomSubjectMapDraft.splice(idx, 1);
+    this.markSettingsDirty();
+    this.renderClassroomMappingList();
+  }
+
+  collectClassroomSubjectMap() {
+    const out = {};
+    (this.state.classroomSubjectMapDraft || []).forEach(row => {
+      const course = String(row.course || '').trim();
+      const target = String(row.subjectId || '').trim();
+      if (course && target) {
+        out[course] = target;
+      }
+    });
+    return out;
   }
 
   async saveSettings() {
@@ -1449,28 +1632,769 @@ class StudySprintApp {
     const semester = document.getElementById('setting-semester').value;
 
     const payload = {
-      ...(this.state.settings || {}),
       daily_study_hours: dailyHours,
       planning_horizon_days: horizon,
       semester: semester,
-      groq_api_key: this.state.groq_api_key || (this.state.settings && this.state.settings.groq_api_key) || '',
-      chat_model: this.state.chat_model || (this.state.settings && this.state.settings.chat_model) || 'llama-3.3-70b-versatile'
+      chat_model: this.state.chat_model || (this.state.settings && this.state.settings.chat_model) || 'qwen/qwen3.8-27b'
     };
 
     try {
-      const res = await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
+      const data = await this.client.saveSettings(payload);
       if (!data.success) throw new Error(data.error);
 
+      this.state.settingsDirty = false;
       this.showToast('Settings saved successfully!');
       await this.fetchData();
     } catch (err) {
       this.showToast(err.message, 'error');
     }
+  }
+
+  async saveClassroomSettings() {
+    const autoSync = Boolean(document.getElementById('setting-classroom-auto-sync')?.checked);
+    const intervalMin = parseInt(document.getElementById('setting-classroom-interval')?.value || '15', 10);
+    const autoComplete = Boolean(document.getElementById('setting-classroom-auto-complete')?.checked);
+    const aiEstimate = Boolean(document.getElementById('setting-classroom-ai-estimate')?.checked);
+    const subjectMap = this.collectClassroomSubjectMap();
+
+    const payload = {
+      classroom_auto_sync: autoSync,
+      classroom_sync_interval_min: intervalMin,
+      classroom_auto_complete: autoComplete,
+      classroom_ai_estimate: aiEstimate,
+      classroom_subject_map: subjectMap
+    };
+
+    try {
+      const data = await this.client.saveSettings(payload);
+      if (!data.success) throw new Error(data.error || 'Failed to save Classroom settings.');
+
+      this.state.settingsDirty = false;
+      this.showToast('Classroom auto-sync settings saved!');
+      await this.fetchData();
+    } catch (err) {
+      this.showToast(err.message, 'error');
+    }
+  }
+
+  // =========================================================================
+  // GOOGLE CLASSROOM LIVE STATUS, POLLING & ACTIONS
+  // =========================================================================
+  startClassroomPolling() {
+    if (this.classroomPollTimer) clearInterval(this.classroomPollTimer);
+    this.pollClassroomStatus(true);
+
+    this.classroomPollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        this.pollClassroomStatus(false);
+      }
+    }, 15000);
+
+    if (!this._visibilityBound) {
+      this._visibilityBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          this.pollClassroomStatus(false);
+        }
+      });
+    }
+  }
+
+  scheduleFastClassroomPoll() {
+    if (this.fastPollTimer) clearTimeout(this.fastPollTimer);
+    this.fastPollTimer = setTimeout(() => {
+      this.fastPollTimer = null;
+      const c = this.state.classroom || {};
+      if (document.visibilityState === 'visible' || c.connecting) {
+        this.pollClassroomStatus(false);
+      } else if (c.syncing) {
+        this.scheduleFastClassroomPoll();
+      }
+    }, 2000);
+  }
+
+  async pollClassroomStatus(isInitial = false) {
+    try {
+      const data = await this.client.getClassroomStatus();
+      if (!data) return;
+
+      const prevState = this.state.classroom || {};
+      const prevNeedsLogin = Boolean(prevState.needs_login);
+      const prevError = String(prevState.last_error || '');
+      const prevConnecting = Boolean(prevState.connecting);
+      const prevSyncing = Boolean(prevState.syncing);
+      this.state.classroom = data;
+
+      const nextError = String(data.last_error || '');
+      if ((data.needs_login && !prevNeedsLogin) || (nextError && nextError !== prevError)) {
+        this.state.classroomBannerDismissed = false;
+      }
+
+      this.renderClassroomStatus();
+
+      if (!isInitial) {
+        const finishedBusy = (prevConnecting || prevSyncing) && !data.connecting && !data.syncing;
+        if (nextError && (nextError !== prevError || finishedBusy)) {
+          this.showToast(nextError, 'error');
+        } else if (prevConnecting && !data.connecting && data.connected && !data.needs_login && !nextError) {
+          this.showToast('Google Classroom connected! Syncing assignments...', 'success');
+        }
+      }
+
+      const rev = typeof data.revision === 'number' ? data.revision : 0;
+      const syncAt = (data.last_summary && data.last_summary.synced_at) || '';
+      if (isInitial || this.state.lastClassroomRevision === null) {
+        const prevRev = this.state.lastClassroomRevision;
+        this.state.lastClassroomRevision = rev;
+        this.state.lastToastedClassroomSyncAt = syncAt || data.last_sync || '';
+        if (prevRev !== null && rev > prevRev) {
+          await this.fetchData();
+        }
+      } else if (rev > this.state.lastClassroomRevision) {
+        this.state.lastClassroomRevision = rev;
+        await this.fetchData();
+        if (!isInitial && syncAt && syncAt !== this.state.lastToastedClassroomSyncAt) {
+          const msg = this.formatClassroomSyncSummary(data.last_summary);
+          if (msg) {
+            this.state.lastToastedClassroomSyncAt = syncAt;
+            this.showToast(msg, 'success');
+          }
+        }
+      }
+
+      if (data.syncing || data.connecting) {
+        this.scheduleFastClassroomPoll();
+      } else if (this.fastPollTimer) {
+        clearTimeout(this.fastPollTimer);
+        this.fastPollTimer = null;
+      }
+    } catch (err) {
+      // Quietly ignore transient poll failures
+    }
+  }
+
+  formatClassroomSyncSummary(summary) {
+    if (!summary) return '';
+    const parts = [];
+    if (summary.added > 0) parts.push(`+${summary.added} new assignment${summary.added === 1 ? '' : 's'}`);
+    if (summary.updated > 0) parts.push(`${summary.updated} updated`);
+    if (summary.completed > 0) parts.push(`${summary.completed} completed`);
+    if (parts.length === 0) return '';
+    return `Classroom synced: ${parts.join(', ')}`;
+  }
+
+  formatTimeAgo(isoString) {
+    if (!isoString) return 'Ready';
+    const dt = new Date(isoString);
+    if (Number.isNaN(dt.getTime())) return 'Ready';
+    const diffMs = Math.max(0, Date.now() - dt.getTime());
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return 'Just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.floor(hrs / 24)}d ago`;
+  }
+
+  renderClassroomStatus() {
+    const c = this.state.classroom || {};
+    const connected = Boolean(c.connected);
+    const connecting = Boolean(c.connecting);
+    const syncing = Boolean(c.syncing);
+    const needsLogin = Boolean(c.needs_login);
+    const lastError = String(c.last_error || '').trim();
+    const pwReady = c.playwright_ready !== false;
+    const installHint = c.install_hint || '';
+
+    const pill = document.getElementById('classroom-status-pill');
+    if (pill) {
+      pill.classList.remove('is-disconnected', 'is-needs-login', 'is-syncing', 'is-live', 'has-error');
+      const textEl = pill.querySelector('.classroom-pill-text');
+      if (connecting) {
+        pill.classList.add('is-syncing');
+        pill.disabled = true;
+        if (textEl) textEl.textContent = 'Waiting for Login...';
+        pill.title = 'Complete Google Classroom sign-in in the browser window.';
+      } else if (syncing) {
+        pill.classList.add('is-syncing');
+        pill.disabled = true;
+        if (textEl) textEl.textContent = 'Syncing Classroom...';
+        pill.title = 'Fetching latest Google Classroom assignments...';
+      } else if (c.cloud_mode && !connected) {
+        pill.classList.add('is-disconnected');
+        pill.disabled = false;
+        const signedIn = Boolean(this.client && this.client.user);
+        if (textEl) textEl.textContent = signedIn ? 'Cloud Sync Ready' : 'Cloud Sign In';
+        pill.title = signedIn ? 'Synced via Google Apps Script; click to refresh from Supabase.' : 'Sign in to view Classroom sync status.';
+      } else if (!connected || needsLogin) {
+        pill.classList.add(needsLogin ? 'is-needs-login' : 'is-disconnected');
+        if (lastError) pill.classList.add('has-error');
+        pill.disabled = false;
+        if (textEl) textEl.textContent = needsLogin ? 'Reconnect' : 'Connect Classroom';
+        if (lastError) {
+          pill.title = lastError;
+        } else {
+          pill.title = !pwReady && installHint
+            ? `Setup required: ${installHint}`
+            : 'Click to connect Google Classroom (1-time browser login)';
+        }
+      } else {
+        pill.classList.add('is-live');
+        if (lastError) pill.classList.add('has-error');
+        pill.disabled = false;
+        const ago = this.formatTimeAgo(c.last_sync);
+        if (textEl) textEl.textContent = `Classroom Live • ${ago}`;
+        if (lastError) {
+          pill.title = lastError;
+        } else {
+          pill.title = !pwReady && installHint
+            ? `Setup required: ${installHint}`
+            : 'Click to sync Google Classroom now';
+        }
+      }
+    }
+
+    const banner = document.getElementById('classroom-reconnect-banner');
+    const bannerTitle = document.getElementById('classroom-reconnect-title');
+    const bannerSub = document.getElementById('classroom-reconnect-sub');
+    const bannerActionLabel = document.getElementById('btn-classroom-banner-action-label');
+    if (banner) {
+      if ((needsLogin || Boolean(lastError)) && !this.state.classroomBannerDismissed) {
+        banner.classList.remove('hidden');
+        if (bannerTitle) {
+          if (needsLogin) {
+            bannerTitle.textContent = 'Google Classroom session expired';
+          } else {
+            bannerTitle.textContent = connected
+              ? 'Google Classroom sync error'
+              : 'Google Classroom connection issue';
+          }
+        }
+        if (bannerSub) {
+          bannerSub.textContent = lastError
+            || 'Your persistent Classroom login expired. Reconnect in one click to resume automatic assignment sync.';
+        }
+        if (bannerActionLabel) {
+          bannerActionLabel.textContent = (!connected || needsLogin)
+            ? 'Reconnect Google Classroom'
+            : 'Retry Sync';
+        }
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    // Settings card status summary & hint
+    const hintBox = document.getElementById('classroom-playwright-hint');
+    const hintCode = document.getElementById('classroom-playwright-hint-code');
+    if (hintBox) {
+      if (!pwReady && installHint) {
+        hintBox.classList.remove('hidden');
+        if (hintCode) hintCode.textContent = installHint;
+      } else {
+        hintBox.classList.add('hidden');
+      }
+    }
+
+    const settingsStatus = document.getElementById('classroom-settings-status');
+    const settingsMeta = document.getElementById('classroom-settings-meta');
+    const primaryBtn = document.getElementById('btn-classroom-connect-sync');
+    const disconnectBtn = document.getElementById('btn-classroom-disconnect');
+
+    if (settingsStatus) {
+      if (connecting) settingsStatus.textContent = 'Waiting for 1-Time Login...';
+      else if (syncing) settingsStatus.textContent = 'Syncing Classroom...';
+      else if (needsLogin) settingsStatus.textContent = 'Session Expired (Reconnect Required)';
+      else if (connected) settingsStatus.textContent = 'Connected & Live';
+      else settingsStatus.textContent = 'Not Connected';
+    }
+
+    if (settingsMeta) {
+      if (lastError) {
+        settingsMeta.textContent = lastError;
+      } else if (c.last_sync) {
+        settingsMeta.textContent = `Last synced ${this.formatTimeAgo(c.last_sync)}`;
+      } else if (connected) {
+        settingsMeta.textContent = 'Ready for automatic background sync.';
+      } else {
+        settingsMeta.textContent = 'Connect once to enable background syncing.';
+      }
+    }
+
+    if (primaryBtn) {
+      primaryBtn.disabled = connecting || syncing;
+      primaryBtn.textContent = (!connected || needsLogin) ? 'Connect Google Classroom' : 'Sync Now';
+    }
+
+    if (disconnectBtn) {
+      disconnectBtn.classList.toggle('hidden', !connected);
+      disconnectBtn.disabled = connecting;
+    }
+  }
+
+  dismissReconnectBanner() {
+    this.state.classroomBannerDismissed = true;
+    const banner = document.getElementById('classroom-reconnect-banner');
+    if (banner) banner.classList.add('hidden');
+  }
+
+  async handleClassroomBannerAction() {
+    const c = this.state.classroom || {};
+    if (c.connecting || c.syncing) return;
+    if (!c.connected || c.needs_login) {
+      await this.connectClassroom();
+    } else {
+      await this.triggerClassroomSync();
+    }
+  }
+
+  async handleClassroomPillClick() {
+    if (this.client && this.client.isCloudMode()) {
+      if (!this.client.user) {
+        this.openCloudAuthModal();
+      } else {
+        await this.fetchData();
+        this.showToast('Synced latest Classroom updates from Supabase.');
+      }
+      return;
+    }
+    const c = this.state.classroom || {};
+    if (c.connecting || c.syncing) return;
+    if (!c.connected || c.needs_login) {
+      await this.connectClassroom();
+    } else {
+      await this.triggerClassroomSync();
+    }
+  }
+
+  async handleClassroomSettingsPrimaryAction() {
+    await this.handleClassroomPillClick();
+  }
+
+  async connectClassroom() {
+    const prevState = this.state.classroom || {};
+    if (prevState.playwright_ready !== false) {
+      this.showToast('Opening Google Classroom sign-in window...');
+      this.state.classroom = { ...prevState, connecting: true, last_error: '' };
+      this.renderClassroomStatus();
+    }
+
+    try {
+      const res = await fetch('/api/classroom/connect', { method: 'POST' });
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (_) {
+        data = {};
+      }
+
+      const status = data.status || {};
+      if (status && Object.keys(status).length > 0) {
+        this.state.classroom = status;
+      } else if (!res.ok || data.success === false) {
+        this.state.classroom = {
+          ...prevState,
+          connecting: false,
+          last_error: data.error || prevState.last_error || 'Failed to launch Classroom login.'
+        };
+      }
+
+      const errMsg = data.error || (this.state.classroom && this.state.classroom.last_error) || '';
+      if (!res.ok || data.success === false) {
+        this.state.classroomBannerDismissed = false;
+        this.renderClassroomStatus();
+        this.showToast(errMsg || 'Failed to launch Classroom login.', 'error');
+        return;
+      }
+
+      this.renderClassroomStatus();
+      if (errMsg) {
+        this.state.classroomBannerDismissed = false;
+        this.renderClassroomStatus();
+        this.showToast(errMsg, 'error');
+        return;
+      }
+      if (data.started === false && data.message) {
+        this.showToast(data.message);
+      }
+      this.scheduleFastClassroomPoll();
+    } catch (err) {
+      const errMsg = err.message || 'Failed to launch Classroom login';
+      this.state.classroom = { ...prevState, connecting: false, last_error: errMsg };
+      this.state.classroomBannerDismissed = false;
+      this.renderClassroomStatus();
+      this.showToast(errMsg, 'error');
+    }
+  }
+
+  async triggerClassroomSync() {
+    try {
+      this.state.classroom = { ...(this.state.classroom || {}), syncing: true };
+      this.renderClassroomStatus();
+
+      const res = await fetch('/api/classroom/sync', { method: 'POST' });
+      const data = await res.json();
+      if (data.status) {
+        this.state.classroom = data.status;
+        this.renderClassroomStatus();
+      }
+      this.showToast(data.message || 'Classroom sync started...');
+      this.scheduleFastClassroomPoll();
+    } catch (err) {
+      this.showToast(err.message || 'Failed to trigger Classroom sync', 'error');
+      await this.pollClassroomStatus(false);
+    }
+  }
+
+  async disconnectClassroom() {
+    if (!confirm('Disconnect Google Classroom? Saved session cookies will be cleared, while existing tasks remain in your list.')) return;
+    try {
+      const res = await fetch('/api/classroom/disconnect', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok || data.success === false) {
+        throw new Error(data.error || 'Could not disconnect Google Classroom.');
+      }
+      this.state.classroom = data.status || { connected: false, needs_login: false };
+      this.state.classroomBannerDismissed = false;
+      this.renderClassroomStatus();
+      this.showToast(data.message || 'Google Classroom disconnected.');
+      await this.fetchData();
+    } catch (err) {
+      this.showToast(err.message, 'error');
+    }
+  }
+
+  // =========================================================================
+  // LIVE FOCUS TIMER (POMODORO) LINKED TO TASKS
+  // =========================================================================
+  openFocusTimer(taskId) {
+    const task = (this.state.tasks || []).find(t => t.task_id === taskId);
+    if (!task) {
+      this.showToast('Task not found for focus timer.', 'error');
+      return;
+    }
+
+    if (this.state.focusTimer.intervalId) {
+      clearInterval(this.state.focusTimer.intervalId);
+    }
+
+    const mins = this.state.focusTimer.presetMinutes || 25;
+    this.state.focusTimer = {
+      visible: true,
+      taskId: task.task_id,
+      taskTitle: task.title || 'Focus Session',
+      subjectName: task.subject_name || 'Study Task',
+      remainingHours: parseFloat(task.remaining_hours || 0),
+      presetMinutes: mins,
+      totalSeconds: mins * 60,
+      remainingSeconds: mins * 60,
+      isRunning: false,
+      targetEndMs: null,
+      intervalId: null,
+      isLoggingSession: false
+    };
+
+    const hintEl = document.getElementById('focus-timer-hint');
+    if (hintEl) hintEl.classList.add('hidden');
+
+    const widget = document.getElementById('focus-timer-widget');
+    if (widget) widget.classList.remove('hidden');
+
+    this.renderFocusTimer();
+  }
+
+  setFocusPreset(minutes) {
+    const clamped = Math.max(1, Math.min(180, parseInt(minutes, 10) || 25));
+    const ft = this.state.focusTimer;
+    if (ft.intervalId) {
+      clearInterval(ft.intervalId);
+      ft.intervalId = null;
+    }
+    ft.isRunning = false;
+    ft.targetEndMs = null;
+    ft.presetMinutes = clamped;
+    ft.totalSeconds = clamped * 60;
+    ft.remainingSeconds = clamped * 60;
+
+    const hintEl = document.getElementById('focus-timer-hint');
+    if (hintEl) hintEl.classList.add('hidden');
+
+    this.renderFocusTimer();
+  }
+
+  onFocusCustomChange(rawVal) {
+    const mins = Math.max(1, Math.min(180, parseInt(rawVal, 10) || 25));
+    this.setFocusPreset(mins);
+  }
+
+  toggleFocusTimer() {
+    const ft = this.state.focusTimer;
+    if (!ft.taskId) return;
+
+    if (ft.isRunning) {
+      if (ft.targetEndMs) {
+        ft.remainingSeconds = Math.max(0, Math.ceil((ft.targetEndMs - Date.now()) / 1000));
+      }
+      if (ft.intervalId) {
+        clearInterval(ft.intervalId);
+        ft.intervalId = null;
+      }
+      ft.isRunning = false;
+      ft.targetEndMs = null;
+    } else {
+      if (ft.remainingSeconds <= 0) {
+        ft.remainingSeconds = ft.totalSeconds;
+      }
+      ft.isRunning = true;
+      ft.targetEndMs = Date.now() + ft.remainingSeconds * 1000;
+      const hintEl = document.getElementById('focus-timer-hint');
+      if (hintEl) hintEl.classList.add('hidden');
+      ft.intervalId = setInterval(() => this.tickFocusTimer(), 250);
+    }
+
+    this.renderFocusTimer();
+  }
+
+  tickFocusTimer() {
+    const ft = this.state.focusTimer;
+    if (!ft.isRunning || !ft.targetEndMs) return;
+
+    const rem = Math.max(0, Math.ceil((ft.targetEndMs - Date.now()) / 1000));
+    ft.remainingSeconds = rem;
+    this.updateFocusCountdownDisplay();
+
+    if (rem <= 0) {
+      if (ft.intervalId) {
+        clearInterval(ft.intervalId);
+        ft.intervalId = null;
+      }
+      ft.isRunning = false;
+      ft.targetEndMs = null;
+      this.renderFocusTimer();
+      this.logAndStopFocusTimer(true);
+    }
+  }
+
+  resetFocusTimer() {
+    const ft = this.state.focusTimer;
+    if (ft.intervalId) {
+      clearInterval(ft.intervalId);
+      ft.intervalId = null;
+    }
+    ft.isRunning = false;
+    ft.targetEndMs = null;
+    ft.remainingSeconds = ft.totalSeconds;
+    const hintEl = document.getElementById('focus-timer-hint');
+    if (hintEl) hintEl.classList.add('hidden');
+    this.renderFocusTimer();
+  }
+
+  closeFocusTimer() {
+    const ft = this.state.focusTimer;
+    if (ft.intervalId) {
+      clearInterval(ft.intervalId);
+      ft.intervalId = null;
+    }
+    ft.isRunning = false;
+    ft.targetEndMs = null;
+    ft.visible = false;
+    const widget = document.getElementById('focus-timer-widget');
+    if (widget) widget.classList.add('hidden');
+  }
+
+  async logAndStopFocusTimer(autoCompleted = false, forceMinimumOneMinute = false) {
+    const ft = this.state.focusTimer;
+    if (!ft.taskId || ft.isLoggingSession) return;
+
+    if (ft.isRunning && ft.targetEndMs) {
+      ft.remainingSeconds = Math.max(0, Math.ceil((ft.targetEndMs - Date.now()) / 1000));
+    }
+
+    const elapsedSeconds = Math.max(0, ft.totalSeconds - ft.remainingSeconds);
+
+    if (!autoCompleted && !forceMinimumOneMinute && elapsedSeconds < 60) {
+      const hintEl = document.getElementById('focus-timer-hint');
+      if (hintEl) {
+        hintEl.innerHTML = `<span>Focus at least 1 minute before logging.</span><button type="button" class="focus-quick-log-btn" onclick="app.logAndStopFocusTimer(false, true)">Log 1m</button>`;
+        hintEl.classList.remove('hidden');
+      }
+      this.showToast('Focus at least 1 minute before logging.', 'error');
+      return;
+    }
+
+    if (ft.intervalId) {
+      clearInterval(ft.intervalId);
+      ft.intervalId = null;
+    }
+    ft.isRunning = false;
+    ft.targetEndMs = null;
+
+    const minutesToLog = autoCompleted
+      ? Math.max(1, Math.round(ft.totalSeconds / 60))
+      : Math.max(1, Math.round(elapsedSeconds / 60));
+
+    ft.isLoggingSession = true;
+    const logBtn = document.getElementById('focus-log-stop-btn');
+    if (logBtn) logBtn.disabled = true;
+
+    try {
+      const data = await this.client.logFocusSession(ft.taskId, minutesToLog);
+
+      const updatedTask = data.task || {};
+      const remHrsText = typeof updatedTask.remaining_hours === 'number'
+        ? `${updatedTask.remaining_hours.toFixed(1)}h left`
+        : '';
+      const prepText = typeof updatedTask.preparation_level === 'number'
+        ? `${Math.round(updatedTask.preparation_level)}% prep`
+        : '';
+      const detail = [remHrsText, prepText].filter(Boolean).join(', ');
+
+      this.showToast(`Logged ${minutesToLog}m focus session${detail ? ` (${detail})` : ''}!`);
+      this.closeFocusTimer();
+      await this.fetchData();
+    } catch (err) {
+      this.showToast(err.message, 'error');
+    } finally {
+      ft.isLoggingSession = false;
+      if (logBtn) logBtn.disabled = false;
+    }
+  }
+
+  updateFocusCountdownDisplay() {
+    const ft = this.state.focusTimer;
+    const mins = Math.floor(ft.remainingSeconds / 60);
+    const secs = ft.remainingSeconds % 60;
+    const displayEl = document.getElementById('focus-countdown-display');
+    if (displayEl) {
+      displayEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+  }
+
+  renderFocusTimer() {
+    const ft = this.state.focusTimer;
+    const subjEl = document.getElementById('focus-task-subject');
+    const titleEl = document.getElementById('focus-task-title');
+    const remEl = document.getElementById('focus-task-remaining');
+    const dotEl = document.getElementById('focus-live-dot');
+    const toggleLabel = document.getElementById('focus-start-pause-label');
+    const customInput = document.getElementById('focus-custom-minutes');
+    const p25 = document.getElementById('focus-preset-25');
+    const p50 = document.getElementById('focus-preset-50');
+
+    if (subjEl) subjEl.textContent = ft.subjectName || 'Focus Session';
+    if (titleEl) titleEl.textContent = ft.taskTitle || 'Select a task';
+    if (remEl) remEl.textContent = `${Number(ft.remainingHours || 0).toFixed(1)}h left`;
+    if (dotEl) dotEl.classList.toggle('is-running', ft.isRunning);
+    if (toggleLabel) toggleLabel.textContent = ft.isRunning ? 'Pause' : 'Start';
+    if (customInput) customInput.value = ft.presetMinutes;
+    if (p25) p25.classList.toggle('active', ft.presetMinutes === 25);
+    if (p50) p50.classList.toggle('active', ft.presetMinutes === 50);
+
+    this.updateFocusCountdownDisplay();
+  }
+
+  // =========================================================================
+  // STUDY PLAN .ICS EXPORT & WHAT-IF CAPACITY SIMULATOR
+  // =========================================================================
+  exportScheduleIcs() {
+    this.client.exportScheduleIcs(this.state.study_plan);
+    this.showToast('Downloading studysprint-plan.ics...');
+  }
+
+  syncWhatIfControlsFromSettings() {
+    const s = this.state.settings || {};
+    const savedCap = Math.max(1.0, Math.min(12.0, parseFloat(s.daily_study_hours || 4.0)));
+    const slider = document.getElementById('whatif-daily-hours');
+    const label = document.getElementById('whatif-hours-label');
+    const badge = document.getElementById('whatif-infeasible-status');
+
+    if (slider) slider.value = savedCap;
+    if (label) label.textContent = `${savedCap.toFixed(1)}h / day`;
+
+    const savedInf = (this.state.study_plan && Array.isArray(this.state.study_plan.infeasible_tasks))
+      ? this.state.study_plan.infeasible_tasks.length
+      : 0;
+    if (badge) {
+      badge.textContent = `${savedInf} infeasible ${savedInf === 1 ? 'task' : 'tasks'} at ${savedCap.toFixed(1)}h/day`;
+      badge.classList.toggle('has-infeasible', savedInf > 0);
+    }
+  }
+
+  onWhatIfSliderInput(rawVal) {
+    const hours = Math.max(1.0, Math.min(12.0, parseFloat(rawVal) || 4.0));
+    this.state.whatIfHours = hours;
+
+    const label = document.getElementById('whatif-hours-label');
+    if (label) label.textContent = `${hours.toFixed(1)}h / day (Preview)`;
+
+    if (this.state.whatIfDebounceTimer) {
+      clearTimeout(this.state.whatIfDebounceTimer);
+    }
+    this.state.whatIfDebounceTimer = setTimeout(() => {
+      this.fetchWhatIfPreview(hours, false);
+    }, 150);
+  }
+
+  async fetchWhatIfPreview(hours, silent = false) {
+    const horizon = parseInt((this.state.settings && this.state.settings.planning_horizon_days) || 7, 10);
+    try {
+      const data = await this.client.previewSchedule(hours, horizon);
+      if (this.state.whatIfHours === null) return;
+
+      this.state.whatIfPlan = data.study_plan || {};
+
+      const previewInf = Array.isArray(this.state.whatIfPlan.infeasible_tasks)
+        ? this.state.whatIfPlan.infeasible_tasks.length
+        : 0;
+      const savedInf = (this.state.study_plan && Array.isArray(this.state.study_plan.infeasible_tasks))
+        ? this.state.study_plan.infeasible_tasks.length
+        : 0;
+      const savedCap = parseFloat((this.state.settings && this.state.settings.daily_study_hours) || 4.0);
+
+      const badge = document.getElementById('whatif-infeasible-status');
+      if (badge) {
+        let text = `${previewInf} infeasible ${previewInf === 1 ? 'task' : 'tasks'} at ${hours.toFixed(1)}h/day`;
+        if (previewInf !== savedInf) {
+          text += ` (vs ${savedInf} at ${savedCap.toFixed(1)}h)`;
+        }
+        badge.textContent = text;
+        badge.classList.toggle('has-infeasible', previewInf > 0);
+      }
+
+      this.renderStudyPlan();
+    } catch (err) {
+      if (!silent) this.showToast(err.message, 'error');
+    }
+  }
+
+  async applyWhatIfCapacity() {
+    const slider = document.getElementById('whatif-daily-hours');
+    const hours = this.state.whatIfHours !== null
+      ? this.state.whatIfHours
+      : parseFloat(slider ? slider.value : 4.0);
+
+    try {
+      const data = await this.client.saveSettings({ daily_study_hours: hours });
+      if (!data.success) throw new Error(data.error || 'Failed to apply capacity.');
+
+      this.state.whatIfHours = null;
+      this.state.whatIfPlan = null;
+      this.state.settingsDirty = false;
+      this.showToast(`Daily study capacity applied: ${hours.toFixed(1)}h/day`);
+      await this.fetchData();
+    } catch (err) {
+      this.showToast(err.message, 'error');
+    }
+  }
+
+  resetWhatIfPreview() {
+    if (this.state.whatIfDebounceTimer) {
+      clearTimeout(this.state.whatIfDebounceTimer);
+      this.state.whatIfDebounceTimer = null;
+    }
+    this.state.whatIfHours = null;
+    this.state.whatIfPlan = null;
+    this.renderStudyPlan();
   }
 
   async seedSampleData() {
@@ -1538,9 +2462,8 @@ class StudySprintApp {
 
   async fetchChatHistory() {
     try {
-      const res = await fetch('/api/chat/history');
-      if (res.ok) {
-        const data = await res.json();
+      const data = await this.client.getChatHistory();
+      if (data && data.success) {
         this.state.chat_history = data.history || [];
         this.renderChatMessages();
       }
@@ -1655,16 +2578,7 @@ class StudySprintApp {
     this.state.chat_loading = true;
 
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: text,
-          model: this.state.chat_model
-        })
-      });
-
-      const data = await res.json();
+      const data = await this.client.sendChatMessage(text, this.state.chat_model, this.state.chat_history);
       this.showTypingIndicator(false);
       this.state.chat_loading = false;
 
@@ -1736,8 +2650,7 @@ class StudySprintApp {
   async clearChatHistory() {
     if (!confirm('Clear all conversation memory? This cannot be undone.')) return;
     try {
-      const res = await fetch('/api/chat/history', { method: 'DELETE' });
-      const data = await res.json();
+      const data = await this.client.clearChatHistory();
       if (!data.success) throw new Error(data.error);
 
       this.state.chat_history = [];

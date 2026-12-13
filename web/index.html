@@ -2,238 +2,206 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StudySprint — Modern Student Productivity & Analytics</title>
-  <!-- Google Fonts: Outfit, Plus Jakarta Sans, Space Grotesk -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#F4F3EE">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>StudySprint — Academic Task Telemetry &amp; Study Scheduler</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <!-- Google Fonts: Space Grotesk, Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+  <link rel="icon" href="/icons/icon-192.png">
 </head>
-<body class="dark-theme">
-  <!-- Subtle Cinematic Ambient Mesh Orbs -->
-  <div class="ambient-glow orb-violet"></div>
-  <div class="ambient-glow orb-cyan"></div>
-  <div class="ambient-glow orb-emerald"></div>
-
-  <!-- Film-grain / Micro-noise Texture Overlay -->
-  <div class="noise-overlay" aria-hidden="true"></div>
-
-  <!-- Floating Island Navigation Bar -->
-  <header class="nav-island-wrapper">
-    <nav class="floating-nav-island" aria-label="Main Navigation">
-      <div class="nav-brand" onclick="app.switchTab('dashboard')">
-        <div class="brand-bolt">⚡</div>
-        <div class="brand-text">
-          <span class="brand-title">StudySprint</span>
-          <span class="brand-tag">DAV B.Tech</span>
-        </div>
-      </div>
-
-      <div class="nav-tabs" role="tablist">
-        <button class="nav-tab active" data-tab="dashboard" role="tab" aria-selected="true" onclick="app.switchTab('dashboard')">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
-          <span>Dashboard</span>
-        </button>
-        <button class="nav-tab" data-tab="scheduler" role="tab" aria-selected="false" onclick="app.switchTab('scheduler')">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke_width="1.8"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h4"/></svg>
-          <span>Study Plan</span>
-        </button>
-        <button class="nav-tab" data-tab="tasks" role="tab" aria-selected="false" onclick="app.switchTab('tasks')">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-          <span>Tasks</span>
-          <span class="badge-count" id="nav-pending-count">0</span>
-        </button>
-        <button class="nav-tab" data-tab="subjects" role="tab" aria-selected="false" onclick="app.switchTab('subjects')">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          <span>Subjects</span>
-        </button>
-        <button class="nav-tab" data-tab="analytics" role="tab" aria-selected="false" onclick="app.switchTab('analytics')">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-          <span>Analytics</span>
-        </button>
-        <button class="nav-tab" data-tab="viva" role="tab" aria-selected="false" onclick="app.switchTab('viva')">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="19" x2="20" y2="19"/><polyline points="4 5 10 13 14 9 20 17"/></svg>
-          <span>Algorithm Simulator</span>
-        </button>
-        <button class="nav-tab" data-tab="chat" role="tab" aria-selected="false" onclick="app.switchTab('chat')">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z"/><path d="M19 17L19.8 19L22 19.8L19.8 20.6L19 22.8L18.2 20.6L16 19.8L18.2 19L19 17Z"/></svg>
-          <span>StudySprint AI</span>
-        </button>
-        <button class="nav-tab" data-tab="settings" role="tab" aria-selected="false" onclick="app.switchTab('settings')">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </button>
-      </div>
-
-      <div class="nav-actions">
-        <button class="btn-island-primary" onclick="app.openNewTaskModal()">
-          <span>Add Task</span>
-          <span class="btn-icon-circle">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          </span>
-        </button>
-      </div>
-    </nav>
-  </header>
-
-  <!-- Main View Container -->
-  <main class="app-main-viewport">
-    
-    <!-- ========================================================================= -->
-    <!-- TAB 1: DASHBOARD -->
-    <!-- ========================================================================= -->
-    <section id="tab-dashboard" class="view-tab active">
-      <div class="hero-header-row">
-        <div>
-          <div class="eyebrow-pill">
-            <span class="pulse-dot"></span>
-            <span id="header-date-display">Live Academic Session</span>
-          </div>
-          <h1 class="hero-headline">Daily Academic Command Center</h1>
-          <p class="hero-subtext">Automated weighted prioritization and capacity-constrained schedule generator.</p>
-        </div>
-        <div class="quick-status-cluster">
-          <button type="button" id="classroom-status-pill" class="classroom-status-pill is-disconnected" onclick="app.handleClassroomPillClick()" title="Connect Google Classroom">
-            <span class="classroom-pill-dot"></span>
-            <span class="classroom-pill-text">Connect Classroom (1-Time)</span>
-          </button>
-          <div class="status-chip">
-            <span class="chip-label">Capacity Cap</span>
-            <span class="chip-val" id="stat-daily-cap">4.0h / day</span>
-          </div>
-          <div class="status-chip">
-            <span class="chip-label">Study Horizon</span>
-            <span class="chip-val" id="stat-horizon">7 Days</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Non-intrusive Classroom Reconnect Banner (visible when needs_login === true) -->
-      <div id="classroom-reconnect-banner" class="classroom-reconnect-banner hidden" role="status">
-        <div class="reconnect-banner-left">
-          <span class="reconnect-banner-dot"></span>
-          <div>
-            <div class="reconnect-banner-title">Google Classroom session expired</div>
-            <div class="reconnect-banner-sub" id="classroom-reconnect-sub">Your persistent Classroom login expired. Reconnect in one click to resume automatic assignment sync.</div>
-          </div>
-        </div>
-        <div class="reconnect-banner-actions">
-          <button type="button" class="btn-island-primary reconnect-btn" onclick="app.connectClassroom()">
-            <span>Reconnect Google Classroom</span>
-            <span class="btn-icon-circle">↻</span>
-          </button>
-          <button type="button" class="btn-subtle-pill" onclick="app.dismissReconnectBanner()" title="Dismiss notice">Dismiss</button>
-        </div>
-      </div>
-
-      <!-- Bento Grid: Top Metrics & Live Capacity Gauge -->
-      <div class="bento-grid dashboard-bento">
-        <!-- Card 1: Today's Capacity Gauge & Ring -->
-        <div class="bezel-shell bento-col-4">
-          <div class="bezel-core capacity-card-core">
-            <div class="card-eyebrow">Capacity Allocation</div>
-            <div class="capacity-gauge-wrap">
-              <svg class="capacity-ring-svg" viewBox="0 0 120 120">
-                <circle class="ring-bg" cx="60" cy="60" r="48"/>
-                <circle class="ring-progress" id="capacity-ring" cx="60" cy="60" r="48"/>
-              </svg>
-              <div class="ring-inner-stat">
-                <span class="ring-value" id="today-planned-hours">0.0</span>
-                <span class="ring-sub" id="today-max-hours">/ 4.0h</span>
-              </div>
-            </div>
-            <div class="capacity-caption">
-              <div class="status-badge-inline" id="capacity-util-badge">Safe Load</div>
-              <p class="caption-text" id="capacity-caption-text">You have allocated 0.0 hours today.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 2: 4-Way KPI Metric Bento -->
-        <div class="bezel-shell bento-col-8">
-          <div class="bezel-core kpi-matrix-core">
-            <div class="kpi-mini-card">
-              <div class="kpi-icon-wrap violet">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              </div>
-              <div class="kpi-info">
-                <span class="kpi-val" id="kpi-pending">0</span>
-                <span class="kpi-label">Pending Tasks</span>
+<body class="light-theme">
+  <div class="workspace-shell">
+    <!-- Main Document Frame -->
+    <div class="workspace-main-col">
+      <!-- Top Framed Header (Swiss Industrial Print) -->
+      <header class="nav-island-wrapper">
+        <div class="floating-nav-island" aria-label="Workspace Header">
+          <div class="header-top-row">
+            <div class="nav-brand" onclick="app.switchTab('dashboard')">
+              <div class="brand-mark" aria-hidden="true">S</div>
+              <div class="brand-text">
+                <span class="brand-title">StudySprint</span>
+                <span class="brand-tag">Priority-Weighted Study Scheduler / Live Classroom Telemetry</span>
               </div>
             </div>
 
-            <div class="kpi-mini-card">
-              <div class="kpi-icon-wrap emerald">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-              </div>
-              <div class="kpi-info">
-                <span class="kpi-val" id="kpi-completed">0</span>
-                <span class="kpi-label">Completed Tasks</span>
-              </div>
-            </div>
-
-            <div class="kpi-mini-card">
-              <div class="kpi-icon-wrap rose">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              </div>
-              <div class="kpi-info">
-                <span class="kpi-val" id="kpi-overdue">0</span>
-                <span class="kpi-label">Overdue Tasks</span>
-              </div>
-            </div>
-
-            <div class="kpi-mini-card">
-              <div class="kpi-icon-wrap amber">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-              </div>
-              <div class="kpi-info">
-                <span class="kpi-val" id="kpi-hours">0.0h</span>
-                <span class="kpi-label">Remaining Workload</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Secondary Row: Today's Study Sessions & Urgent Spotlight -->
-      <div class="bento-grid section-gap">
-        <!-- Today's Schedule Timeline -->
-        <div class="bezel-shell bento-col-7">
-          <div class="bezel-core sessions-schedule-core">
-            <div class="section-card-header">
-              <div>
-                <div class="card-eyebrow">Greedy Capacity Engine</div>
-                <h3 class="card-title">Today's Study Plan</h3>
-              </div>
-              <button class="btn-subtle-pill" onclick="app.switchTab('scheduler')">
-                <span>View Full Schedule</span>
-                <span class="pill-arrow">↗</span>
+            <div class="nav-actions">
+              <button type="button" id="classroom-status-pill" class="classroom-status-pill is-disconnected" onclick="app.handleClassroomPillClick()" title="Connect Google Classroom">
+                <span class="classroom-pill-dot"></span>
+                <span class="classroom-pill-text">Connect Classroom</span>
+              </button>
+              <span class="topbar-date" id="header-date-display">Live Session</span>
+              <button type="button" id="floating-chat-trigger" class="icon-utility-btn" aria-label="Toggle AI Assistant Drawer" title="AI Assistant" onclick="app.toggleFloatingChat()">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z"/></svg>
+              </button>
+              <button type="button" id="btn-theme-toggle" class="theme-toggle-btn" onclick="app.toggleTheme()" aria-label="Toggle light or dark theme" title="Switch Theme">
+                <svg class="theme-icon-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                <svg class="theme-icon-moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              </button>
+              <button type="button" id="btn-cloud-auth-pill" class="btn-secondary-pill hidden" onclick="app.handleCloudAuthAction()">Sign In</button>
+              <button type="button" class="btn-island-primary" onclick="app.openNewTaskModal()">
+                <span class="cta-text">Add Task</span>
+                <span class="btn-icon-circle" aria-hidden="true">+</span>
               </button>
             </div>
-            <div class="today-sessions-list" id="today-sessions-container">
-              <!-- Rendered dynamically -->
-            </div>
           </div>
-        </div>
 
-        <!-- Urgent Deadlines Spotlight -->
-        <div class="bezel-shell bento-col-5">
-          <div class="bezel-core urgent-spotlight-core">
-            <div class="section-card-header">
-              <div>
-                <div class="card-eyebrow">Imminent Deadlines</div>
-                <h3 class="card-title">Urgent Attention</h3>
-              </div>
-              <span class="urgency-counter-badge" id="urgent-badge-count">0 due soon</span>
+          <nav class="nav-tabs" role="tablist" aria-label="Workspace Sections">
+            <button class="nav-tab active" data-tab="dashboard" role="tab" aria-selected="true" onclick="app.switchTab('dashboard')">
+              <span>Dashboard</span>
+            </button>
+            <button class="nav-tab" data-tab="tasks" role="tab" aria-selected="false" onclick="app.switchTab('tasks')">
+              <span>Tasks</span>
+              <span class="badge-count" id="nav-pending-count">0</span>
+            </button>
+            <button class="nav-tab" data-tab="scheduler" role="tab" aria-selected="false" onclick="app.switchTab('scheduler')">
+              <span>Study Plan</span>
+            </button>
+            <button class="nav-tab" data-tab="subjects" role="tab" aria-selected="false" onclick="app.switchTab('subjects')">
+              <span>Subjects</span>
+            </button>
+            <button class="nav-tab" data-tab="chat" role="tab" aria-selected="false" onclick="app.switchTab('chat')">
+              <span>AI Chat</span>
+            </button>
+            <button class="nav-tab" data-tab="settings" role="tab" aria-selected="false" onclick="app.switchTab('settings')" title="Settings">
+              <span>Settings</span>
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      <!-- Main View Container -->
+      <main class="app-main-viewport">
+        
+        <!-- ========================================================================= -->
+        <!-- TAB 1: DASHBOARD -->
+        <!-- ========================================================================= -->
+        <section id="tab-dashboard" class="view-tab active">
+          <div class="hero-header-row">
+            <div>
+              <h1 class="hero-headline">Dashboard</h1>
+              <p class="hero-subtext">Priority queue and daily study allocation across active coursework.</p>
             </div>
-            <div class="urgent-items-list" id="urgent-tasks-container">
-              <!-- Rendered dynamically -->
+            <div class="quick-status-cluster">
+              <div class="status-chip">
+                <span class="chip-label">Daily Cap</span>
+                <span class="chip-val" id="stat-daily-cap">4.0h / day</span>
+              </div>
+              <div class="status-chip">
+                <span class="chip-label">Horizon</span>
+                <span class="chip-val" id="stat-horizon">7 Days</span>
+              </div>
+              <button type="button" class="btn-secondary-pill" onclick="app.openQuickFocusFromNav()">Focus Timer</button>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
+
+          <!-- Non-intrusive Classroom Reconnect / Error Banner (visible when needs_login === true or last_error is non-empty) -->
+          <div id="classroom-reconnect-banner" class="classroom-reconnect-banner hidden" role="status">
+            <div class="reconnect-banner-left">
+              <span class="reconnect-banner-dot"></span>
+              <div>
+                <div class="reconnect-banner-title" id="classroom-reconnect-title">Google Classroom session expired</div>
+                <div class="reconnect-banner-sub" id="classroom-reconnect-sub">Your persistent Classroom login expired. Reconnect in one click to resume automatic assignment sync.</div>
+              </div>
+            </div>
+            <div class="reconnect-banner-actions">
+              <button type="button" id="btn-classroom-banner-action" class="btn-island-primary reconnect-btn" onclick="app.handleClassroomBannerAction()">
+                <span id="btn-classroom-banner-action-label">Reconnect Google Classroom</span>
+              </button>
+              <button type="button" class="btn-subtle-pill" onclick="app.dismissReconnectBanner()" title="Dismiss notice">Dismiss</button>
+            </div>
+          </div>
+
+          <!-- Unified Hairline Metric & Capacity Strip -->
+          <div class="bezel-shell dashboard-summary-panel">
+            <div class="bezel-core dashboard-summary-strip">
+              <div class="summary-capacity-block">
+                <div class="summary-cap-top">
+                  <span class="summary-label">Today's Allocation</span>
+                  <span class="status-badge-inline" id="capacity-util-badge">Safe Load</span>
+                </div>
+                <div class="summary-cap-numbers">
+                  <span class="ring-value" id="today-planned-hours">0.0</span>
+                  <span class="ring-sub" id="today-max-hours">/ 4.0h</span>
+                </div>
+                <div class="capacity-bar-track" aria-hidden="true">
+                  <div class="capacity-bar-fill" id="capacity-bar-fill" style="width: 0%;"></div>
+                </div>
+                <svg class="capacity-ring-sr" width="0" height="0" aria-hidden="true">
+                  <circle class="ring-progress" id="capacity-ring" cx="0" cy="0" r="48"/>
+                </svg>
+                <p class="caption-text" id="capacity-caption-text">You have allocated 0.0 hours today.</p>
+              </div>
+
+              <div class="summary-metric-cell">
+                <span class="summary-label">Pending</span>
+                <span class="kpi-val" id="kpi-pending">0</span>
+                <span class="summary-sub">Active items</span>
+              </div>
+
+              <div class="summary-metric-cell">
+                <span class="summary-label">Overdue</span>
+                <span class="kpi-val is-rose" id="kpi-overdue">0</span>
+                <span class="summary-sub">Needs attention</span>
+              </div>
+
+              <div class="summary-metric-cell">
+                <span class="summary-label">Completed</span>
+                <span class="kpi-val is-emerald" id="kpi-completed">0</span>
+                <span class="summary-sub">Finished</span>
+              </div>
+
+              <div class="summary-metric-cell">
+                <span class="summary-label">Remaining Effort</span>
+                <span class="kpi-val is-cyan" id="kpi-hours">0.0h</span>
+                <span class="summary-sub">Estimated backlog</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Secondary Row: Today's Study Sessions & Urgent Spotlight -->
+          <div class="bento-grid section-gap">
+            <!-- Today's Schedule Timeline -->
+            <div class="bezel-shell bento-col-7">
+              <div class="bezel-core sessions-schedule-core">
+                <div class="section-card-header">
+                  <div>
+                    <h3 class="card-title">Today's Study Plan</h3>
+                  </div>
+                  <button class="btn-subtle-pill" onclick="app.switchTab('scheduler')">
+                    <span>Full Schedule</span>
+                    <span class="pill-arrow">↗</span>
+                  </button>
+                </div>
+                <div class="today-sessions-list" id="today-sessions-container">
+                  <!-- Rendered dynamically -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Urgent Deadlines Spotlight -->
+            <div class="bezel-shell bento-col-5">
+              <div class="bezel-core urgent-spotlight-core">
+                <div class="section-card-header">
+                  <div>
+                    <h3 class="card-title">Urgent Attention</h3>
+                  </div>
+                  <span class="urgent-counter-badge" id="urgent-badge-count">0 critical</span>
+                </div>
+                <div class="urgent-items-list" id="urgent-tasks-container">
+                  <!-- Rendered dynamically -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
     <!-- ========================================================================= -->
     <!-- TAB 2: STUDY PLAN (GREEDY CAPACITY SCHEDULER) -->
@@ -312,19 +280,36 @@
     <section id="tab-tasks" class="view-tab">
       <div class="hero-header-row">
         <div>
-          <div class="eyebrow-pill">Curated Task Inventory</div>
-          <h1 class="hero-headline">Task Management &amp; Priorities</h1>
-          <p class="hero-subtext">Explore active tasks with live explainable priority scores or review historical completions.</p>
+          <h1 class="hero-headline">Subjects &amp; Tasks</h1>
+          <p class="hero-subtext">Organized by subject folder with live priority scores and Classroom links.</p>
         </div>
-        <div class="task-view-switch-bezel">
-          <button class="switch-pill active" id="btn-view-pending" onclick="app.setTaskFilterView('pending')">
-            <span>Pending</span>
-            <span class="pill-number" id="tab-badge-pending">0</span>
-          </button>
-          <button class="switch-pill" id="btn-view-completed" onclick="app.setTaskFilterView('completed')">
-            <span>Completed</span>
-            <span class="pill-number" id="tab-badge-completed">0</span>
-          </button>
+        <div class="tasks-header-controls">
+          <div class="task-view-switch-bezel" role="group" aria-label="Task Layout Mode">
+            <button type="button" class="switch-pill active" id="btn-tasks-mode-folders" onclick="app.setTaskLayoutMode('folders')">
+              <span>Folders</span>
+            </button>
+            <button type="button" class="switch-pill" id="btn-tasks-mode-list" onclick="app.setTaskLayoutMode('list')">
+              <span>All Tasks</span>
+            </button>
+          </div>
+          <div class="task-view-switch-bezel" role="group" aria-label="Task Status Filter">
+            <button type="button" class="switch-pill" id="btn-view-all" onclick="app.setTaskFilterView('all')">
+              <span>All</span>
+              <span class="pill-number" id="tab-badge-all">0</span>
+            </button>
+            <button type="button" class="switch-pill active" id="btn-view-pending" onclick="app.setTaskFilterView('pending')">
+              <span>Pending</span>
+              <span class="pill-number" id="tab-badge-pending">0</span>
+            </button>
+            <button type="button" class="switch-pill" id="btn-view-missing" onclick="app.setTaskFilterView('missing')">
+              <span>Missing</span>
+              <span class="pill-number" id="tab-badge-missing">0</span>
+            </button>
+            <button type="button" class="switch-pill" id="btn-view-completed" onclick="app.setTaskFilterView('completed')">
+              <span>Completed</span>
+              <span class="pill-number" id="tab-badge-completed">0</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -336,11 +321,11 @@
         </div>
 
         <div class="filter-select-group">
-          <select id="filter-subject-select" class="dropdown-filter" onchange="app.renderTasks()">
+          <select id="filter-subject-select" class="dropdown-filter" onchange="app.onTaskFilterChange()">
             <option value="ALL">All Subjects</option>
           </select>
 
-          <select id="filter-type-select" class="dropdown-filter" onchange="app.renderTasks()">
+          <select id="filter-type-select" class="dropdown-filter" onchange="app.onTaskFilterChange()">
             <option value="ALL">All Task Types</option>
             <option value="Assignment">Assignment</option>
             <option value="Lab Practical">Lab Practical</option>
@@ -351,7 +336,13 @@
             <option value="Revision">Revision</option>
           </select>
 
-          <select id="sort-task-select" class="dropdown-filter" onchange="app.renderTasks()">
+          <select id="filter-source-select" class="dropdown-filter" onchange="app.onTaskFilterChange()">
+            <option value="ALL">All Sources</option>
+            <option value="classroom">Classroom Only</option>
+            <option value="manual">Manual Only</option>
+          </select>
+
+          <select id="sort-task-select" class="dropdown-filter" onchange="app.onTaskFilterChange()">
             <option value="priority_desc">Priority (High → Low)</option>
             <option value="deadline_asc">Earliest Deadline</option>
             <option value="duration_desc">Longest Duration</option>
@@ -360,7 +351,10 @@
         </div>
       </div>
 
-      <!-- Tasks Grid Container -->
+      <!-- Folder Breadcrumb Bar (visible inside an open subject folder) -->
+      <div id="folder-breadcrumb-bar" class="folder-breadcrumb-bar hidden"></div>
+
+      <!-- Tasks / Folders Container -->
       <div class="tasks-grid" id="tasks-list-container">
         <!-- Rendered dynamically -->
       </div>
@@ -390,250 +384,7 @@
     </section>
 
     <!-- ========================================================================= -->
-    <!-- TAB 5: VISUAL ANALYTICS -->
-    <!-- ========================================================================= -->
-    <section id="tab-analytics" class="view-tab">
-      <div class="hero-header-row">
-        <div>
-          <div class="eyebrow-pill">Data Analytics &amp; Visualization</div>
-          <h1 class="hero-headline">Visual Performance Analytics</h1>
-          <p class="hero-subtext">Exploratory data analytics and statistical visual distributions for academic workloads.</p>
-        </div>
-      </div>
-
-      <!-- Automated AI/Data Insights Strip -->
-      <div class="insights-banner-grid" id="insights-container">
-        <!-- Rendered dynamically -->
-      </div>
-
-      <!-- Visual Charts Bento Grid -->
-      <div class="bento-grid charts-bento">
-        <!-- Chart 1: Task Completion Donut -->
-        <div class="bezel-shell bento-col-6">
-          <div class="bezel-core chart-card-core">
-            <div class="chart-header">
-              <div class="card-eyebrow">Task Status Ratio</div>
-              <h3 class="chart-title">Completion Ratio</h3>
-            </div>
-            <div class="chart-canvas-wrapper">
-              <canvas id="chart-status-donut" width="400" height="260"></canvas>
-            </div>
-          </div>
-        </div>
-
-        <!-- Chart 2: Deadline Proximity Breakdown -->
-        <div class="bezel-shell bento-col-6">
-          <div class="bezel-core chart-card-core">
-            <div class="chart-header">
-              <div class="card-eyebrow">Temporal Distribution</div>
-              <h3 class="chart-title">Deadline Proximity</h3>
-            </div>
-            <div class="chart-canvas-wrapper">
-              <canvas id="chart-deadline-dist" width="400" height="260"></canvas>
-            </div>
-          </div>
-        </div>
-
-        <!-- Chart 3: Subject Workload Stacked Bars -->
-        <div class="bezel-shell bento-col-6">
-          <div class="bezel-core chart-card-core">
-            <div class="chart-header">
-              <div class="card-eyebrow">Workload Allocation</div>
-              <h3 class="chart-title">Tasks by Subject</h3>
-            </div>
-            <div class="chart-canvas-wrapper">
-              <canvas id="chart-subject-workload" width="400" height="260"></canvas>
-            </div>
-          </div>
-        </div>
-
-        <!-- Chart 4: Priority Tier Distribution -->
-        <div class="bezel-shell bento-col-6">
-          <div class="bezel-core chart-card-core">
-            <div class="chart-header">
-              <div class="card-eyebrow">Analytical Priority Histogram</div>
-              <h3 class="chart-title">Priority Tier Breakdown</h3>
-            </div>
-            <div class="chart-canvas-wrapper">
-              <canvas id="chart-priority-tiers" width="400" height="260"></canvas>
-            </div>
-          </div>
-        </div>
-
-        <!-- Chart 5: Preparation Gap Analysis -->
-        <div class="bezel-shell bento-col-6">
-          <div class="bezel-core chart-card-core">
-            <div class="chart-header">
-              <div class="card-eyebrow">Skill Deficit</div>
-              <h3 class="chart-title">Subject Preparation Gaps</h3>
-            </div>
-            <div class="chart-canvas-wrapper">
-              <canvas id="chart-prep-gaps" width="400" height="260"></canvas>
-            </div>
-          </div>
-        </div>
-
-        <!-- Chart 6: Cumulative Completion History -->
-        <div class="bezel-shell bento-col-6">
-          <div class="bezel-core chart-card-core">
-            <div class="chart-header">
-              <div class="card-eyebrow">Historical Velocity</div>
-              <h3 class="chart-title">Cumulative Progress Curve</h3>
-            </div>
-            <div class="chart-canvas-wrapper">
-              <canvas id="chart-completion-history" width="400" height="260"></canvas>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================================================= -->
-    <!-- TAB 6: ALGORITHM FORMULATION SIMULATOR -->
-    <!-- ========================================================================= -->
-    <section id="tab-viva" class="view-tab">
-      <div class="hero-header-row">
-        <div>
-          <div class="eyebrow-pill">DAV Methodology</div>
-          <h1 class="hero-headline">Weighted Priority Scoring Algorithm</h1>
-          <p class="hero-subtext">Interactive mathematical formulation simulator and feature sensitivity breakdown.</p>
-        </div>
-      </div>
-
-      <!-- Live Interactive Priority Formula Simulator -->
-      <div class="bezel-shell simulator-bezel">
-        <div class="bezel-core simulator-core">
-          <div class="simulator-intro">
-            <div class="card-eyebrow">Mathematical Formulation (Option A)</div>
-            <div class="formula-equation-container" aria-label="Priority Score = 0.30 U + 0.20 D + 0.20 G + 0.30 P">
-              <span class="formula-token token-target">Priority Score</span>
-              <span class="formula-token token-eq">=</span>
-              <span class="formula-pill pill-u" title="Urgency Component (30% weight)">
-                <span class="pill-weight">0.30</span>
-                <span class="pill-mul">&times;</span>
-                <span class="pill-var">U</span>
-              </span>
-              <span class="formula-token token-op">+</span>
-              <span class="formula-pill pill-d" title="Difficulty Component (20% weight)">
-                <span class="pill-weight">0.20</span>
-                <span class="pill-mul">&times;</span>
-                <span class="pill-var">D</span>
-              </span>
-              <span class="formula-token token-op">+</span>
-              <span class="formula-pill pill-g" title="Preparation Gap (20% weight, G = 100 - Prep)">
-                <span class="pill-weight">0.20</span>
-                <span class="pill-mul">&times;</span>
-                <span class="pill-var">G</span>
-              </span>
-              <span class="formula-token token-op">+</span>
-              <span class="formula-pill pill-p" title="Student Priority (30% weight)">
-                <span class="pill-weight">0.30</span>
-                <span class="pill-mul">&times;</span>
-                <span class="pill-var">P</span>
-              </span>
-            </div>
-            <div class="formula-legend-row">
-              <span class="legend-chip"><span class="legend-dot dot-u"></span><strong>U</strong>: Urgency (0–100)</span>
-              <span class="legend-chip"><span class="legend-dot dot-d"></span><strong>D</strong>: Difficulty Rating</span>
-              <span class="legend-chip"><span class="legend-dot dot-g"></span><strong>G</strong>: Prep Gap (100 &minus; Prep%)</span>
-              <span class="legend-chip"><span class="legend-dot dot-p"></span><strong>P</strong>: Student Priority</span>
-            </div>
-            <p class="formula-caption">Test the deterministic priority score dynamically by adjusting feature inputs below.</p>
-          </div>
-
-          <div class="simulator-split-layout">
-            <div class="sliders-column">
-              <!-- Slider 1: Urgency -->
-              <div class="sim-slider-row">
-                <div class="sim-slider-header">
-                  <span class="sim-feature-name">Urgency Score (U)</span>
-                  <span class="sim-feature-val" id="sim-val-u">90.0</span>
-                </div>
-                <input type="range" id="sim-slider-u" min="0" max="100" step="10" value="90" oninput="app.recalcSimulator()">
-                <div class="sim-scale-labels">
-                  <span>Later (&gt;14d)</span>
-                  <span>Due in 1 Week</span>
-                  <span>Overdue / Today</span>
-                </div>
-              </div>
-
-              <!-- Slider 2: Difficulty -->
-              <div class="sim-slider-row">
-                <div class="sim-slider-header">
-                  <span class="sim-feature-name">Difficulty Rating (1–5) &rarr; D Score</span>
-                  <span class="sim-feature-val" id="sim-val-d">80.0 (Level 4)</span>
-                </div>
-                <input type="range" id="sim-slider-d" min="1" max="5" step="1" value="4" oninput="app.recalcSimulator()">
-                <div class="sim-scale-labels">
-                  <span>1 (Very Easy)</span>
-                  <span>3 (Moderate)</span>
-                  <span>5 (Very Difficult)</span>
-                </div>
-              </div>
-
-              <!-- Slider 3: Preparation Level -->
-              <div class="sim-slider-row">
-                <div class="sim-slider-header">
-                  <span class="sim-feature-name">Preparation Level (%) &rarr; Gap (G = 100 - Prep)</span>
-                  <span class="sim-feature-val" id="sim-val-g">60.0 (Prep: 40%)</span>
-                </div>
-                <input type="range" id="sim-slider-prep" min="0" max="100" step="5" value="40" oninput="app.recalcSimulator()">
-                <div class="sim-scale-labels">
-                  <span>0% (High Deficit)</span>
-                  <span>50%</span>
-                  <span>100% (Mastered)</span>
-                </div>
-              </div>
-
-              <!-- Slider 4: Personal Priority -->
-              <div class="sim-slider-row">
-                <div class="sim-slider-header">
-                  <span class="sim-feature-name">Student Priority (1–5) &rarr; P Score</span>
-                  <span class="sim-feature-val" id="sim-val-p">80.0 (Level 4)</span>
-                </div>
-                <input type="range" id="sim-slider-p" min="1" max="5" step="1" value="4" oninput="app.recalcSimulator()">
-                <div class="sim-scale-labels">
-                  <span>1 (Low)</span>
-                  <span>3 (Normal)</span>
-                  <span>5 (Critical)</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Result Score Readout Card -->
-            <div class="sim-result-card">
-              <div class="result-score-circle">
-                <span class="result-number" id="sim-result-score">79.0</span>
-                <span class="result-tier-pill" id="sim-result-tier">High Priority</span>
-              </div>
-              <div class="result-breakdown-list">
-                <div class="breakdown-item">
-                  <span>Urgency Component (0.30 &times; U)</span>
-                  <strong id="sim-part-u">27.0</strong>
-                </div>
-                <div class="breakdown-item">
-                  <span>Difficulty Component (0.20 &times; D)</span>
-                  <strong id="sim-part-d">16.0</strong>
-                </div>
-                <div class="breakdown-item">
-                  <span>Preparation Gap (0.20 &times; G)</span>
-                  <strong id="sim-part-g">12.0</strong>
-                </div>
-                <div class="breakdown-item">
-                  <span>Student Priority (0.30 &times; P)</span>
-                  <strong id="sim-part-p">24.0</strong>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- ========================================================================= -->
-    <!-- ========================================================================= -->
-    <!-- TAB 7: STUDYSPRINT AI (PERSONAL STUDY ASSISTANT CHATBOT) -->
+    <!-- TAB 5: STUDYSPRINT AI (PERSONAL STUDY ASSISTANT CHATBOT) -->
     <!-- ========================================================================= -->
     <section id="tab-chat" class="view-tab">
       <div class="hero-header-row">
@@ -1135,20 +886,7 @@
     </div>
   </div>
 
-  <!-- ========================================================================= -->
-  <!-- FLOATING CHATBOT WIDGET: STUDYSPRINT AI (AVAILABLE ON EVERY PAGE) -->
-  <!-- ========================================================================= -->
-  <button id="floating-chat-trigger" class="floating-chat-trigger" aria-label="Open StudySprint AI" onclick="app.toggleFloatingChat()">
-    <div class="bot-glow-ring"></div>
-    <div class="bot-trigger-content">
-      <span class="bot-sparkle-icon">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z"/><path d="M19 17L19.8 19L22 19.8L19.8 20.6L19 22.8L18.2 20.6L16 19.8L18.2 19L19 17Z"/></svg>
-      </span>
-      <span class="bot-trigger-label">StudySprint AI</span>
-    </div>
-    <span class="bot-pulse-badge"></span>
-  </button>
-
+  <!-- Quick AI Chat Drawer (launched from top bar icon without blocking cards) -->
   <div id="floating-chat-drawer" class="bezel-shell floating-chat-drawer hidden">
     <div class="bezel-core floating-chat-core">
       <div class="floating-chat-header">
@@ -1240,10 +978,78 @@
     </div>
   </aside>
 
+  <!-- Cloud Auth Sign-In Modal (Cloudflare Pages + Supabase Mode) -->
+  <div id="modal-cloud-auth" class="modal-backdrop hidden" onclick="if(event.target === this) app.closeCloudAuthModal()">
+    <div class="bezel-shell modal-shell" style="max-width: 440px;">
+      <div class="bezel-core modal-core">
+        <div class="modal-header">
+          <div>
+            <div class="card-eyebrow">StudySprint Cloud Sync</div>
+            <h2 class="modal-title">Sign In to Cloud Workspace</h2>
+          </div>
+          <button type="button" class="modal-close-btn" onclick="app.closeCloudAuthModal()">&times;</button>
+        </div>
+        <form id="cloud-auth-form" onsubmit="event.preventDefault(); app.submitCloudAuthForm();">
+          <div class="form-group">
+            <label class="form-label" for="auth-email-input">Email</label>
+            <input type="email" id="auth-email-input" class="form-input" placeholder="you@university.edu" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="auth-password-input">Password</label>
+            <input type="password" id="auth-password-input" class="form-input" placeholder="••••••••" minlength="6" required>
+          </div>
+          <div id="cloud-auth-error" class="cloud-auth-error hidden"></div>
+          <div class="cloud-auth-actions">
+            <button type="submit" id="btn-auth-signin" class="btn-island-primary">
+              <span>Sign In</span>
+              <span class="btn-icon-circle">→</span>
+            </button>
+            <button type="button" id="btn-auth-signup" class="btn-secondary-pill" onclick="app.submitCloudAuthForm(true)">Create Account</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar (<= 768px) -->
+  <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <button type="button" class="mobile-nav-item active" data-mobile-tab="dashboard" onclick="app.switchTab('dashboard')">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+      <span>Dashboard</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-mobile-tab="tasks" onclick="app.switchTab('tasks')">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      <span>Subjects</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-mobile-tab="scheduler" onclick="app.switchTab('scheduler')">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span>Plan</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-mobile-tab="focus" onclick="app.openQuickFocusFromNav()">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+      <span>Focus</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-mobile-tab="settings" onclick="app.switchTab('settings')">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+    </div> <!-- /workspace-main-col -->
+  </div> <!-- /workspace-shell -->
+
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-stack" aria-live="polite"></div>
 
-  <!-- Main Application Script -->
+  <!-- Cloud Config, Data Client, Main App & Service Worker -->
+  <script src="/js/config.js"></script>
+  <script src="/js/data-client.js"></script>
   <script src="/js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

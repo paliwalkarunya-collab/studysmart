@@ -15,5 +15,12 @@
   "exam_period": "End-Term Exams 2026",
   "onboarding_completed": true,
   "groq_api_key": "",
-  "chat_model": "llama-3.3-70b-versatile"
+  "chat_model": "llama-3.3-70b-versatile",
+  "classroom_auto_sync": true,
+  "classroom_sync_interval_min": 15,
+  "classroom_auto_complete": true,
+  "classroom_ai_estimate": true,
+  "classroom_last_sync": "2026-12-13T20:12:41.455657",
+  "classroom_last_error": "",
+  "classroom_subject_map": {}
 }

@@ -587,8 +587,8 @@ def test_estimate_assignments_with_groq_fallback_missing_key_and_error(isolated_
 def test_daemon_revision_lifecycle_and_needs_login(isolated_env):
     profile_dir = isolated_env["profile_dir"]
     os.makedirs(profile_dir, exist_ok=True)
-    with open(os.path.join(profile_dir, "Cookies"), "w", encoding="utf-8") as f:
-        f.write("session")
+    with open(os.path.join(profile_dir, classroom_sync.CONNECTED_MARKER_NAME), "w", encoding="utf-8") as f:
+        f.write("connected")
 
     scrape_mode = {"mode": "one"}
 
@@ -667,8 +667,8 @@ def test_daemon_revision_lifecycle_and_needs_login(isolated_env):
 def test_daemon_single_flight_and_connecting_coordination(isolated_env):
     profile_dir = isolated_env["profile_dir"]
     os.makedirs(profile_dir, exist_ok=True)
-    with open(os.path.join(profile_dir, "Cookies"), "w", encoding="utf-8") as f:
-        f.write("session")
+    with open(os.path.join(profile_dir, classroom_sync.CONNECTED_MARKER_NAME), "w", encoding="utf-8") as f:
+        f.write("connected")
 
     sync_entered = threading.Event()
     sync_release = threading.Event()
@@ -694,8 +694,8 @@ def test_daemon_single_flight_and_connecting_coordination(isolated_env):
         login_entered.set()
         login_release.wait(timeout=5)
         os.makedirs(profile_dir, exist_ok=True)
-        with open(os.path.join(profile_dir, "Cookies"), "w", encoding="utf-8") as f:
-            f.write("fresh")
+        with open(os.path.join(profile_dir, classroom_sync.CONNECTED_MARKER_NAME), "w", encoding="utf-8") as f:
+            f.write("connected")
         return {"ok": True, "connected": True, "error": "", "install_hint": ""}
 
     daemon = classroom_sync.ClassroomAutoSyncDaemon(
@@ -750,8 +750,8 @@ def test_daemon_single_flight_and_connecting_coordination(isolated_env):
 def test_daemon_boot_sync_and_dynamic_interval_wake(isolated_env):
     profile_dir = isolated_env["profile_dir"]
     os.makedirs(profile_dir, exist_ok=True)
-    with open(os.path.join(profile_dir, "Cookies"), "w", encoding="utf-8") as f:
-        f.write("session")
+    with open(os.path.join(profile_dir, classroom_sync.CONNECTED_MARKER_NAME), "w", encoding="utf-8") as f:
+        f.write("connected")
 
     storage.save_settings({"classroom_auto_sync": True, "classroom_sync_interval_min": 60})
     synced = threading.Event()
@@ -837,8 +837,8 @@ def test_playwright_missing_surfaces_install_hint_without_crashing(isolated_env,
 def live_test_server(isolated_env, monkeypatch):
     profile_dir = isolated_env["profile_dir"]
     os.makedirs(profile_dir, exist_ok=True)
-    with open(os.path.join(profile_dir, "Cookies"), "w", encoding="utf-8") as f:
-        f.write("session")
+    with open(os.path.join(profile_dir, classroom_sync.CONNECTED_MARKER_NAME), "w", encoding="utf-8") as f:
+        f.write("connected")
 
     state = {"calls": 0}
 
@@ -1020,3 +1020,530 @@ def test_http_ics_export_and_schedule_preview_non_mutating(live_test_server):
     with pytest.raises(urllib.error.HTTPError) as exc_bad:
         _http_json(f"{base_url}/api/schedule/preview?daily_hours=0&horizon_days=7")
     assert exc_bad.value.code == 400
+
+
+# ==============================================================================
+# 7. CHALLENGE REGRESSION TESTS (NON-FINITE / MALFORMED INPUTS & ERROR CLASSIFIER)
+# ==============================================================================
+
+
+def test_estimate_assignments_with_groq_non_finite_bool_and_per_item_fallback():
+    items = [
+        {"title": "Homework 1", "course_name": "Math", "deadline": "2026-12-18"},
+        {"title": "Docker Lab", "course_name": "Cloud", "deadline": "2026-12-19"},
+    ]
+
+    # Direct _normalize_estimated_entry checks for Infinity, -Infinity, NaN, bool, and non-numeric
+    fallback = {"title": "Homework 1", "task_type": "Assignment", "difficulty": 3, "estimated_hours": 2.0}
+    norm_inf = classroom_sync._normalize_estimated_entry(
+        {"difficulty": float("inf"), "estimated_hours": float("nan"), "task_type": "Assignment"},
+        fallback,
+    )
+    assert norm_inf["difficulty"] == 3
+    assert norm_inf["estimated_hours"] == 2.0
+    assert norm_inf["remaining_hours"] == 2.0
+
+    norm_neg_bool = classroom_sync._normalize_estimated_entry(
+        {"difficulty": True, "estimated_hours": float("-inf"), "task_type": "InvalidType"},
+        fallback,
+    )
+    assert norm_neg_bool["difficulty"] == 3
+    assert norm_neg_bool["estimated_hours"] == 2.0
+    assert norm_neg_bool["task_type"] == "Assignment"
+
+    norm_str = classroom_sync._normalize_estimated_entry(
+        {"difficulty": "NaN", "estimated_hours": "Infinity"},
+        fallback,
+    )
+    assert norm_str["difficulty"] == 3
+    assert norm_str["estimated_hours"] == 2.0
+
+    # Batch Groq response: item 0 has Infinity/NaN, item 1 has valid estimates
+    fake_resp = {
+        "choices": [
+            {
+                "message": {
+                    "content": (
+                        '{"0": {"difficulty": Infinity, "estimated_hours": NaN, "task_type": "Assignment"}, '
+                        '"1": {"difficulty": 5, "estimated_hours": 4.5, "task_type": "Lab Practical"}}'
+                    )
+                }
+            }
+        ]
+    }
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = json.dumps(fake_resp).encode("utf-8")
+    mock_resp.__enter__.return_value = mock_resp
+    mock_resp.__exit__.return_value = False
+
+    with patch("urllib.request.urlopen", return_value=mock_resp):
+        enriched = classroom_sync.estimate_assignments_with_groq(
+            items, api_key="gsk_test_123", model="qwen/qwen3.8-27b"
+        )
+
+    assert len(enriched) == 2
+    assert enriched[0]["difficulty"] == 3
+    assert enriched[0]["estimated_hours"] == 2.0
+    assert enriched[0]["remaining_hours"] == 2.0
+    assert enriched[1]["difficulty"] == 5
+    assert enriched[1]["estimated_hours"] == 4.5
+    assert enriched[1]["task_type"] == "Lab Practical"
+
+
+def test_upsert_malformed_numeric_fields_safe_defaults(isolated_env):
+    ref = date(2026, 12, 12)
+    res = storage.upsert_classroom_assignments(
+        [
+            {
+                "title": "Malformed Numbers Assignment",
+                "course_name": "Systems",
+                "deadline": "2026-12-18",
+                "external_id": "gc-malformed-1",
+                "difficulty": "not_a_num",
+                "estimated_hours": float("nan"),
+                "remaining_hours": float("inf"),
+                "personal_priority": True,
+            }
+        ],
+        reference_date=ref,
+        verified_scrape=True,
+    )
+    assert res["added"] == 1
+
+    tasks = storage.load_tasks(reference_date=ref)
+    assert len(tasks) == 1
+    t = tasks[0]
+    assert t["difficulty"] == 3
+    assert t["estimated_hours"] == 2.0
+    assert t["remaining_hours"] == 2.0
+    assert t["personal_priority"] == 3
+
+
+def test_is_missing_browser_error_classifier():
+    assert classroom_sync._is_missing_browser_error(
+        RuntimeError("BrowserType.launch_persistent_context: failed to launch due to SingletonLock")
+    ) is False
+    assert classroom_sync._is_missing_browser_error(
+        RuntimeError("Executable doesn't exist at C:\\ms-playwright\\chromium\\chrome.exe")
+    ) is True
+    assert classroom_sync._is_missing_browser_error(
+        RuntimeError("Please run playwright install chromium")
+    ) is True
+
+
+# ==============================================================================
+# 8. CONNECTED MARKER, LOCK EXCLUSION, LAUNCH FALLBACK, & CONNECT ERROR TESTS
+# ==============================================================================
+
+
+def test_connected_marker_required_and_incomplete_profile_skips_sync(isolated_env):
+    profile_dir = isolated_env["profile_dir"]
+    os.makedirs(profile_dir, exist_ok=True)
+    # Simulate an incomplete Chromium profile dir without .connected marker
+    for fname in ("Local State", "lockfile", "Cookies"):
+        with open(os.path.join(profile_dir, fname), "w", encoding="utf-8") as f:
+            f.write("partial")
+
+    assert classroom_sync.is_profile_connected(profile_dir) is False
+
+    fetch_calls = {"count": 0}
+
+    def unexpected_fetcher(profile_dir=None, reference_date=None):
+        fetch_calls["count"] += 1
+        return {"ok": True, "verified": True, "needs_login": False, "assignments": []}
+
+    daemon = classroom_sync.ClassroomAutoSyncDaemon(
+        profile_dir=profile_dir,
+        boot_delay_sec=0.05,
+        tasks_filepath=isolated_env["tasks_file"],
+        subjects_filepath=isolated_env["subjects_file"],
+        settings_filepath=isolated_env["settings_file"],
+        fetcher=unexpected_fetcher,
+    )
+    assert daemon.get_status()["connected"] is False
+
+    # Boot delay passes, daemon MUST skip boot sync because .connected does not exist
+    daemon.start()
+    try:
+        time.sleep(0.25)
+    finally:
+        daemon.stop(timeout=2.0)
+
+    assert fetch_calls["count"] == 0
+
+    # Calling fetch_classroom_assignments directly without .connected reports needs_login cleanly
+    res = classroom_sync.fetch_classroom_assignments(profile_dir=profile_dir)
+    assert res["ok"] is False
+    assert res["needs_login"] is True
+
+
+def test_shared_browser_lock_prevents_concurrent_login_and_scrape(isolated_env):
+    profile_dir = isolated_env["profile_dir"]
+    classroom_sync._write_connected_marker(profile_dir)
+
+    lock_acquired_in_worker = threading.Event()
+    release_lock = threading.Event()
+
+    def hold_browser_lock():
+        with classroom_sync._BROWSER_LOCK:
+            lock_acquired_in_worker.set()
+            release_lock.wait(timeout=5.0)
+
+    holder = threading.Thread(target=hold_browser_lock)
+    holder.start()
+    assert lock_acquired_in_worker.wait(timeout=5.0)
+    try:
+        # Both direct fetch_classroom_assignments and daemon.sync_now must refuse immediately
+        scrape_res = classroom_sync.fetch_classroom_assignments(profile_dir=profile_dir)
+        assert scrape_res["ok"] is False
+        assert "busy" in scrape_res["error"].lower()
+
+        daemon = classroom_sync.ClassroomAutoSyncDaemon(
+            profile_dir=profile_dir,
+            boot_delay_sec=60.0,
+            tasks_filepath=isolated_env["tasks_file"],
+            subjects_filepath=isolated_env["subjects_file"],
+            settings_filepath=isolated_env["settings_file"],
+            fetcher=lambda **kw: {"ok": True, "verified": True, "assignments": []},
+        )
+        sync_res = daemon.sync_now(force=True)
+        assert sync_res["started"] is False
+        assert sync_res.get("already_connecting") is True
+    finally:
+        release_lock.set()
+        holder.join(timeout=5.0)
+
+
+def test_launch_persistent_context_fallback_and_profile_lock_error(isolated_env, capsys):
+    profile_dir = isolated_env["profile_dir"]
+    calls = []
+
+    class FakePW:
+        class chromium:
+            @staticmethod
+            def launch_persistent_context(**kwargs):
+                calls.append(kwargs)
+                if kwargs.get("channel") == "chrome":
+                    raise RuntimeError("Chrome channel timed out after 15000ms")
+                return "BUNDLED_CTX"
+
+    ctx = classroom_sync._launch_persistent_context(FakePW(), profile_dir, headless=False)
+    assert ctx == "BUNDLED_CTX"
+    assert len(calls) == 2
+    assert calls[0]["channel"] == "chrome"
+    assert calls[0]["timeout"] == 15000
+    assert calls[0]["ignore_default_args"] == ["--enable-automation"]
+    assert "channel" not in calls[1]
+    assert calls[1]["timeout"] == 15000
+    assert calls[1]["ignore_default_args"] == ["--enable-automation"]
+
+    err_out = capsys.readouterr().err
+    assert "Chrome channel launch failed" in err_out
+
+    # ProcessSingleton / lockfile (0x20) surfaces clear error immediately without fallback hang
+    lock_calls = []
+
+    class LockedPW:
+        class chromium:
+            @staticmethod
+            def launch_persistent_context(**kwargs):
+                lock_calls.append(kwargs)
+                raise RuntimeError("Failed to create a ProcessSingleton for your profile directory (0x20)")
+
+    with pytest.raises(RuntimeError) as exc_info:
+        classroom_sync._launch_persistent_context(LockedPW(), profile_dir, headless=False)
+    assert "locked" in str(exc_info.value).lower()
+    assert len(lock_calls) == 1
+
+
+def test_launch_classroom_login_brings_to_front_and_writes_connected_marker(isolated_env, monkeypatch):
+    profile_dir = isolated_env["profile_dir"]
+    events = {"goto": [], "bring_to_front": 0, "closed": 0}
+
+    class FakePage:
+        url = "https://classroom.google.com/a/not-turned-in/all"
+
+        def goto(self, url, **kwargs):
+            events["goto"].append(url)
+
+        def bring_to_front(self):
+            events["bring_to_front"] += 1
+
+        def is_closed(self):
+            return False
+
+        def evaluate(self, script):
+            return True
+
+        def wait_for_timeout(self, ms):
+            pass
+
+    fake_page = FakePage()
+
+    class FakeContext:
+        pages = [fake_page]
+
+        def close(self):
+            events["closed"] += 1
+
+    class FakePW:
+        chromium = object()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(classroom_sync, "_import_sync_playwright", lambda: FakePW)
+    monkeypatch.setattr(classroom_sync, "_launch_persistent_context", lambda p, d, headless: FakeContext())
+
+    res = classroom_sync.launch_classroom_login(profile_dir=profile_dir, timeout_sec=10)
+    assert res["ok"] is True
+    assert res["connected"] is True
+    assert events["bring_to_front"] == 1
+    assert events["closed"] == 1
+    assert classroom_sync.is_profile_connected(profile_dir) is True
+
+
+def test_http_connect_returns_400_when_playwright_missing_and_recovers_stale_connecting(live_test_server, monkeypatch):
+    base_url, daemon, env = live_test_server
+
+    # 1. Missing Playwright -> HTTP 400 with clear error and persisted last_error
+    monkeypatch.setattr(
+        classroom_sync,
+        "check_playwright_availability",
+        lambda: {"playwright_ready": False, "install_hint": "pip install playwright && playwright install chromium"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as exc_400:
+        _http_json(f"{base_url}/api/classroom/connect", method="POST", payload={})
+    assert exc_400.value.code == 400
+    err_body = json.loads(exc_400.value.read().decode("utf-8"))
+    assert err_body["success"] is False
+    assert "playwright install chromium" in err_body["error"]
+
+    _, _, st_err = _http_json(f"{base_url}/api/classroom/status")
+    assert "playwright install chromium" in st_err["last_error"]
+
+    # 2. Stale connecting state (e.g. unlocked/dead worker) recovers cleanly on status / connect(force=True)
+    with daemon._state_lock:
+        daemon._connecting = True
+        daemon._connecting_started_at = time.monotonic() - 1000.0
+
+    _, _, st_recovered = _http_json(f"{base_url}/api/classroom/status")
+    assert st_recovered["connecting"] is False
+
+    # 3. Also test POST /api/classroom/connect with force=True when ready
+    monkeypatch.setattr(
+        classroom_sync,
+        "check_playwright_availability",
+        lambda: {"playwright_ready": True, "install_hint": ""},
+    )
+    launched = threading.Event()
+
+    def quick_login(profile_dir=None):
+        launched.set()
+        return {"ok": True, "connected": True, "error": "", "install_hint": ""}
+
+    monkeypatch.setattr(daemon, "_login_launcher", quick_login)
+    code_ok, _, conn_data = _http_json(f"{base_url}/api/classroom/connect", method="POST", payload={"force": True})
+    assert code_ok == 202
+    assert conn_data["success"] is True
+    assert conn_data["started"] is True
+    assert launched.wait(timeout=5.0)
+
+    # Wait for login worker + post-login sync to reset connecting=False
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        _, _, st_done = _http_json(f"{base_url}/api/classroom/status")
+        if not st_done["connecting"] and not st_done["syncing"]:
+            break
+        time.sleep(0.05)
+    assert st_done["connecting"] is False
+    assert st_done["connected"] is True
+
+
+def test_run_py_reexec_switches_to_venv_when_playwright_missing(tmp_path, monkeypatch):
+    import run as run_mod
+
+    venv_dir = tmp_path / ".venv" / "Scripts"
+    venv_dir.mkdir(parents=True)
+    fake_venv_py = venv_dir / "python.exe"
+    fake_venv_py.write_text("", encoding="utf-8")
+
+    monkeypatch.delenv("STUDYSPRINT_REEXEC", raising=False)
+    monkeypatch.setattr(run_mod, "BASE_DIR", str(tmp_path))
+    monkeypatch.setattr(run_mod, "_can_import_playwright", lambda: False)
+    monkeypatch.setattr(run_mod.sys, "platform", "win32")
+
+    spawned = {}
+
+    class FakeProc:
+        def wait(self, timeout=None):
+            return 0
+
+    def fake_popen(cmd, env=None):
+        spawned["cmd"] = cmd
+        spawned["env"] = env
+        return FakeProc()
+
+    monkeypatch.setattr(run_mod.subprocess, "Popen", fake_popen)
+
+    with pytest.raises(SystemExit) as exit_info:
+        run_mod._maybe_reexec_in_venv()
+
+    assert exit_info.value.code == 0
+    assert os.path.normcase(spawned["cmd"][0]) == os.path.normcase(str(fake_venv_py))
+    assert spawned["env"]["STUDYSPRINT_REEXEC"] == "1"
+
+    # Guard prevents infinite re-exec loop when STUDYSPRINT_REEXEC=1
+    spawned.clear()
+    monkeypatch.setenv("STUDYSPRINT_REEXEC", "1")
+    run_mod._maybe_reexec_in_venv()
+    assert spawned == {}
+
+
+# ==============================================================================
+# 9. LIVE CLASSROOM DOM / HYDRATION / EMPTY-STATE / /u/1/ REDIRECT TESTS
+# ==============================================================================
+
+
+def test_parse_classroom_due_date_treats_posted_dates_as_no_due_date():
+    ref = date(2026, 12, 13)
+    expected = (ref + timedelta(days=7)).isoformat()
+    assert classroom_sync.parse_classroom_due_date("Posted Saturday, Aug 1", reference_date=ref) == expected
+    assert classroom_sync.parse_classroom_due_date("Posted Oct 28", reference_date=ref) == expected
+    assert classroom_sync.parse_classroom_due_date("Saturday, Oct 31", reference_date=ref) == "2026-10-31"
+    assert classroom_sync.parse_classroom_due_date("Wednesday, Jul 8", reference_date=ref) == "2026-07-08"
+
+
+def test_live_dom_verification_section_expansion_empty_state_and_u1_redirect(isolated_env):
+    avail = classroom_sync.check_playwright_availability()
+    if not avail.get("playwright_ready"):
+        pytest.skip("Playwright browser not installed in this environment")
+
+    from playwright.sync_api import sync_playwright
+
+    not_turned_in_html = """<!doctype html>
+    <html><head><title>To-do - Classroom</title></head>
+    <body>
+      <nav>
+        <a aria-expanded="false" aria-label="Google apps" href="#apps">Apps</a>
+        <a aria-expanded="false" aria-label="Google Account: Student" href="#acct">Acct</a>
+        <button aria-expanded="false" aria-label="Help and Feedback">?</button>
+        <div role="listitem"><a href="/u/1/a/not-turned-in/all">Assigned</a></div>
+        <div role="listitem"><a href="/u/1/a/missing/all">Missing</a></div>
+        <div role="listitem"><a href="/u/1/a/turned-in/all">Done</a></div>
+      </nav>
+      <div>
+        <button id="sec-no-due" aria-expanded="true" aria-label="No due date 1">keyboard_arrow_up</button>
+        <ul>
+          <li class="MHxtic">
+            <a href="/u/1/c/COURSE1/a/ASSIGN1/details">
+              <i class="google-symbols" aria-hidden="true">assignment</i>
+              <p class="VjRxGc oDLUVd YVvGBb">Assesment-1</p>
+              <p class="tWeh6 YVvGBb">V SEM PE-I</p>
+              <p class="tWeh6 iiWxqc">Posted Saturday, Aug 1</p>
+            </a>
+          </li>
+        </ul>
+        <button id="sec-next-week" aria-expanded="false" aria-label="Next week 1"
+          onclick="this.setAttribute('aria-expanded','true'); document.getElementById('next-week-list').style.display='block';">
+          keyboard_arrow_down
+        </button>
+        <ul id="next-week-list" style="display:none">
+          <li class="MHxtic">
+            <a href="/u/1/c/COURSE2/a/ASSIGN2/details">
+              <i class="google-symbols" aria-hidden="true">assignment</i>
+              <p class="VjRxGc oDLUVd YVvGBb">Lab 6 RIP, OSPF, BGP</p>
+              <p class="tWeh6 YVvGBb">CN Lab</p>
+              <p class="tWeh6 iiWxqc">Tomorrow</p>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </body></html>"""
+
+    missing_empty_html = """<!doctype html>
+    <html><head><title>To-do - Classroom</title></head>
+    <body>
+      <nav>
+        <div role="listitem"><a href="/u/1/a/not-turned-in/all">Assigned</a></div>
+        <div role="listitem"><a href="/u/1/a/missing/all">Missing</a></div>
+        <div role="listitem"><a href="/u/1/a/turned-in/all">Done</a></div>
+      </nav>
+      <div>
+        <div>All classes</div>
+        <button aria-expanded="false" aria-label="This week 0">keyboard_arrow_down</button>
+        <button aria-expanded="false" aria-label="Last week 0">keyboard_arrow_down</button>
+        <p>Woohoo, no missing work!</p>
+      </div>
+    </body></html>"""
+
+    unhydrated_html = """<!doctype html>
+    <html><head><title>Classroom</title></head>
+    <body><div>Classroom</div></body></html>"""
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        try:
+            ctx = browser.new_context()
+            page = ctx.new_page()
+
+            def handle_route(route):
+                url = route.request.url
+                if url == "https://classroom.google.com/a/not-turned-in/all":
+                    route.fulfill(
+                        status=200,
+                        content_type="text/html",
+                        body='<script>window.location.replace("https://classroom.google.com/u/1/a/not-turned-in/all");</script>',
+                    )
+                elif url == "https://classroom.google.com/u/1/a/not-turned-in/all":
+                    route.fulfill(status=200, content_type="text/html", body=not_turned_in_html)
+                elif url == "https://classroom.google.com/u/1/a/missing/all":
+                    route.fulfill(status=200, content_type="text/html", body=missing_empty_html)
+                elif url == "https://classroom.google.com/blank-shell":
+                    route.fulfill(status=200, content_type="text/html", body=unhydrated_html)
+                else:
+                    route.abort()
+
+            page.route("**/*", handle_route)
+
+            # 1. Verify /u/1/ To-do DOM without <main> or [role="main"] loads, expands Next week, and ignores icon/Posted dates
+            page.goto("https://classroom.google.com/a/not-turned-in/all", wait_until="domcontentloaded")
+            page.wait_for_url("**/u/1/a/not-turned-in/all", timeout=5000)
+            classroom_sync._wait_for_classroom_hydration(page, timeout_ms=5000)
+            assert page.url == "https://classroom.google.com/u/1/a/not-turned-in/all"
+            assert classroom_sync._check_login_redirect(page) is False
+            assert classroom_sync._verify_classroom_loaded(page) is True
+
+            classroom_sync._expand_collapsed_sections(page)
+            # Google apps / Account / Help toggles must NOT have been clicked
+            assert page.locator('a[aria-label="Google apps"]').get_attribute("aria-expanded") == "false"
+            assert page.locator('button[aria-label="Help and Feedback"]').get_attribute("aria-expanded") == "false"
+            assert page.locator("#sec-next-week").get_attribute("aria-expanded") == "true"
+
+            extracted = page.evaluate(classroom_sync._SCRAPE_EXTRACT_JS)
+            assert len(extracted) == 2
+            by_title = {item["title"]: item for item in extracted}
+            assert "Assesment-1" in by_title
+            assert by_title["Assesment-1"]["course_name"] == "V SEM PE-I"
+            ref = date(2026, 12, 13)
+            assert classroom_sync.parse_classroom_due_date(by_title["Assesment-1"]["due_raw"], reference_date=ref) == "2026-12-20"
+            assert classroom_sync._extract_canonical_external_id(by_title["Assesment-1"]["external_url"], "", "", "") == "/c/COURSE1/a/ASSIGN1"
+
+            assert "Lab 6 RIP, OSPF, BGP" in by_title
+            assert by_title["Lab 6 RIP, OSPF, BGP"]["course_name"] == "CN Lab"
+            assert classroom_sync.parse_classroom_due_date(by_title["Lab 6 RIP, OSPF, BGP"]["due_raw"], reference_date=ref) == "2026-12-14"
+
+            # 2. Verify empty To-do / Missing page verifies cleanly with 0 items
+            page.goto("https://classroom.google.com/u/1/a/missing/all", wait_until="domcontentloaded")
+            classroom_sync._wait_for_classroom_hydration(page, timeout_ms=5000)
+            assert classroom_sync._verify_classroom_loaded(page) is True
+            assert page.evaluate(classroom_sync._SCRAPE_EXTRACT_JS) == []
+
+            # 3. Verify unhydrated blank Classroom shell fails verification cleanly
+            page.goto("https://classroom.google.com/blank-shell", wait_until="domcontentloaded")
+            assert classroom_sync._verify_classroom_loaded(page) is False
+        finally:
+            browser.close()

@@ -84,6 +84,37 @@ def _cleanup_temp(temp_file: str) -> None:
         pass
 
 
+def _coerce_bounded_int(val: Any, default: int, min_val: int, max_val: int) -> int:
+    """Coerces val to a finite int clamped to [min_val, max_val], returning default if invalid."""
+    if val is None or val == "" or isinstance(val, bool):
+        return default
+    try:
+        num = float(val)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if not math.isfinite(num):
+        return default
+    return max(min_val, min(max_val, int(round(num))))
+
+
+def _coerce_bounded_float(
+    val: Any, default: float, min_val: float, max_val: Optional[float] = None
+) -> float:
+    """Coerces val to a finite float clamped to >= min_val (and <= max_val if set)."""
+    if val is None or val == "" or isinstance(val, bool):
+        return default
+    try:
+        num = float(val)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if not math.isfinite(num):
+        return default
+    num = max(min_val, num)
+    if max_val is not None:
+        num = min(max_val, num)
+    return num
+
+
 # ==============================================================================
 # SETTINGS
 # ==============================================================================
@@ -806,15 +837,11 @@ def upsert_classroom_assignments(
                     else:
                         skipped += 1
             else:
-                difficulty = max(1, min(5, int(float(item.get("difficulty", 3) or 3))))
-                estimated_hours = max(0.5, float(item.get("estimated_hours", 2.0) or 2.0))
-                raw_rem = item.get("remaining_hours")
-                if raw_rem is not None and raw_rem != "":
-                    remaining_hours = max(0.0, float(raw_rem))
-                else:
-                    remaining_hours = estimated_hours
+                difficulty = _coerce_bounded_int(item.get("difficulty"), 3, 1, 5)
+                estimated_hours = _coerce_bounded_float(item.get("estimated_hours"), 2.0, 0.5)
+                remaining_hours = _coerce_bounded_float(item.get("remaining_hours"), estimated_hours, 0.0)
                 default_pp = 4 if item.get("is_missing") else 3
-                personal_priority = max(1, min(5, int(float(item.get("personal_priority", default_pp) or default_pp))))
+                personal_priority = _coerce_bounded_int(item.get("personal_priority"), default_pp, 1, 5)
                 preparation_level = 0.0
                 task_type = str(item.get("task_type", "Assignment") or "Assignment").strip()
                 description = str(item.get("description", "") or "").strip()

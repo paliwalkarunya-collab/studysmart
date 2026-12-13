@@ -7,6 +7,11 @@
 *.env
 .env.*
 !.env.example
+*.pem
+*.key
+credentials.json
+token.json
+client_secret*.json
 
 # Chat Conversation Memory
 chat_history.json
@@ -65,3 +70,16 @@ desktop.ini
 *.sublime-project
 *.sublime-workspace
 .agents/
+
+# Google Classroom & Browser Persistent Sessions / Local Data
+.classroom_profile/
+data/
+*.csv
+*.db
+*.sqlite
+playwright-report/
+test-results/
+.playwright/
+browser_profile/
+user_data/
+node_modules/

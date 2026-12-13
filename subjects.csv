@@ -1,7 +1,0 @@
-subject_id,name,description,color,icon,created_at
-SUB-101,Data Analytics & Visualization,"Exploratory data analysis, statistical modeling, and visual insights.",#2563EB,📊,2026-10-01T09:00:00
-SUB-102,Machine Learning,"Supervised & unsupervised learning, classification, evaluation metrics.",#7C3AED,🤖,2026-10-01T09:05:00
-SUB-103,Data Structures & Algorithms,"Trees, graphs, dynamic programming, algorithmic complexity.",#059669,⚡,2026-10-01T09:10:00
-SUB-104,Cloud Computing,"Virtualization, distributed systems, microservices, AWS/Azure.",#0284C7,☁️,2026-10-01T09:15:00
-SUB-105,Software Engineering,"Agile methodologies, system architecture, testing and CI/CD.",#D97706,🛠️,2026-10-01T09:20:00
-SUB-106,Applied Mathematics,"Linear algebra, probability theory, multivariate calculus.",#DC2626,📐,2026-10-01T09:25:00
