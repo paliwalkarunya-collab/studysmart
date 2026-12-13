@@ -7,7 +7,7 @@
  * NEVER place Supabase secret/service_role, Gemini, or Groq API keys here.
  */
 window.STUDYSPRINT_CONFIG = window.STUDYSPRINT_CONFIG || {
-  SUPABASE_URL: '',
-  SUPABASE_PUBLISHABLE_KEY: '',
+  SUPABASE_URL: 'https://ijzklsflxcwjvwjbpvcn.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_kXa9Gfoewc7GkVhAj-sobg_E_SKyIDQ',
   AI_PROXY_PATH: '/api/ai'
 };

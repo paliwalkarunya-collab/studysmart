@@ -3321,10 +3321,15 @@ body.dark-theme .data-action-row.danger-row {
   gap: 16px;
   padding: 14px 20px;
   margin-bottom: 24px;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(79, 70, 229, 0.14));
-  border: 1px solid rgba(245, 158, 11, 0.36);
-  border-radius: 20px;
-  box-shadow: 0 12px 30px rgba(9, 13, 22, 0.45);
+  background: #FFFBEB;
+  border: 1px solid #B45309;
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+body.dark-theme .classroom-reconnect-banner {
+  background: rgba(180, 83, 9, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
 }
 
 .reconnect-banner-left {
@@ -3337,16 +3342,24 @@ body.dark-theme .data-action-row.danger-row {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--accent-amber);
-  box-shadow: 0 0 10px var(--accent-amber);
+  background: #B45309;
+  box-shadow: none;
   flex-shrink: 0;
 }
 
+body.dark-theme .reconnect-banner-dot {
+  background: var(--accent-amber);
+}
+
 .reconnect-banner-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Space Grotesk', sans-serif;
   font-size: 14.5px;
   font-weight: 700;
-  color: #FEF3C7;
+  color: #78350F;
+}
+
+body.dark-theme .reconnect-banner-title {
+  color: #FDE68A;
 }
 
 .reconnect-banner-sub {
@@ -3454,10 +3467,16 @@ body.dark-theme .data-action-row.danger-row {
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  border-radius: 12px;
+  background: #FFFBEB;
+  border: 1px solid #B45309;
+  border-radius: 2px;
   font-size: 12.5px;
+  color: #78350F;
+}
+
+body.dark-theme .classroom-playwright-hint {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
   color: #FDE68A;
 }
 

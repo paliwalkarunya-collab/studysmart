@@ -347,7 +347,7 @@
           deadline_breakdown: {},
           insights: [],
           study_plan: generateLocalStudyPlan([], 4.0, 7),
-          classroom: { connected: false, syncing: false, needs_login: false, last_sync: '', last_error: '', revision: 0, playwright_ready: true }
+          classroom: { connected: false, connecting: false, syncing: false, needs_login: false, last_sync: '', last_error: '', revision: 0, playwright_ready: true, cloud_mode: true }
         };
       }
 
@@ -583,6 +583,29 @@
       return { success: true, settings: merged };
     }
 
+    async seedSampleData() {
+      if (!this.isCloudMode()) {
+        const res = await fetch('/api/seed', { method: 'POST' });
+        return res.json();
+      }
+      return { success: false, error: 'Demo seeding is only available in Local Mode.' };
+    }
+
+    async resetWorkspace() {
+      if (!this.isCloudMode()) {
+        const res = await fetch('/api/reset', { method: 'POST' });
+        return res.json();
+      }
+      const user = this._requireUser();
+      const { error: taskErr } = await this.supabase.from('tasks').delete().eq('user_id', user.id);
+      if (taskErr) throw taskErr;
+      const { error: subErr } = await this.supabase.from('subjects').delete().eq('user_id', user.id);
+      if (subErr) throw subErr;
+      this._cloudCache.tasks = [];
+      this._cloudCache.subjects = [];
+      return { success: true, message: 'Cloud workspace cleared.' };
+    }
+
     async previewSchedule(dailyHours, horizonDays) {
       if (!this.isCloudMode()) {
         const res = await fetch(`/api/schedule/preview?daily_hours=${encodeURIComponent(dailyHours)}&horizon_days=${encodeURIComponent(horizonDays)}`);
@@ -629,8 +652,8 @@
       if (!this.user) {
         return { success: true, connected: false, connecting: false, syncing: false, needs_login: false, last_sync: '', last_error: '', revision: 0, playwright_ready: true, cloud_mode: true };
       }
-      const { data } = await this.supabase.from('classroom_sync_log').select('*').eq('user_id', this.user.id).order('synced_at', { ascending: false }).limit(1);
-      const row = data && data[0] ? data[0] : null;
+      const { data, error } = await this.supabase.from('classroom_sync_log').select('*').eq('user_id', this.user.id).order('synced_at', { ascending: false }).limit(1);
+      const row = (!error && data && data[0]) ? data[0] : null;
       return {
         success: true,
         connected: Boolean(row),

@@ -74,6 +74,7 @@ class StudySprintApp {
       }
     }
     this.syncCloudAuthUi();
+    this.adaptCloudModeUi();
     await this.fetchData();
     this.setupDateDisplay();
     this.bindEvents();
@@ -268,6 +269,7 @@ class StudySprintApp {
       }
 
       this.syncCloudAuthUi();
+      this.adaptCloudModeUi();
       this.renderAll();
 
       if (data.auth_required && this.client.isCloudMode()) {
@@ -1713,6 +1715,55 @@ class StudySprintApp {
     }, 2000);
   }
 
+  adaptCloudModeUi() {
+    const isCloud = Boolean(this.client && this.client.isCloudMode());
+
+    const settingsSub = document.getElementById('settings-hero-subtext');
+    if (settingsSub) {
+      settingsSub.textContent = isCloud
+        ? 'Configure daily study hours, scheduling horizon, and Supabase Cloud Sync preferences.'
+        : 'Configure daily study hours, scheduling horizon, and manage local CSV persistence.';
+    }
+
+    const dsTitle = document.getElementById('settings-dataset-title');
+    if (dsTitle) {
+      dsTitle.textContent = isCloud ? 'Cloud Workspace Controls' : 'Dataset & Persistence Controls';
+    }
+    const dsDesc = document.getElementById('settings-dataset-desc');
+    if (dsDesc) {
+      dsDesc.textContent = isCloud
+        ? 'StudySprint persists your subjects, tasks, and settings in your Supabase Cloud account.'
+        : 'StudySprint persists all tasks and subjects locally in lightweight atomic CSV files (`subjects.csv` and `study_tasks.csv`).';
+    }
+    const seedRow = document.getElementById('settings-seed-row');
+    if (seedRow) {
+      seedRow.classList.toggle('hidden', isCloud);
+    }
+
+    const crEyebrow = document.getElementById('classroom-settings-eyebrow');
+    if (crEyebrow) {
+      crEyebrow.textContent = isCloud ? 'Supabase & Apps Script Sync' : 'Automated Academic Ingestion';
+    }
+    const crTitle = document.getElementById('classroom-settings-title');
+    if (crTitle) {
+      crTitle.textContent = isCloud ? 'Google Classroom Cloud Sync' : 'Google Classroom Auto-Sync';
+    }
+    const crDesc = document.getElementById('classroom-settings-desc');
+    if (crDesc) {
+      crDesc.textContent = isCloud
+        ? 'Automated hourly sync runs via Google Apps Script into Supabase and updates your workspace live.'
+        : 'Persistent 1-time browser login with automatic background assignment syncing, deduplication, and subject mapping.';
+    }
+    const localToggles = document.getElementById('classroom-local-toggles');
+    if (localToggles) {
+      localToggles.classList.toggle('hidden', isCloud);
+    }
+    const saveClassroomLabel = document.querySelector('#btn-save-classroom-settings span:first-child');
+    if (saveClassroomLabel) {
+      saveClassroomLabel.textContent = isCloud ? 'Save Subject Mapping' : 'Save Classroom Settings';
+    }
+  }
+
   async pollClassroomStatus(isInitial = false) {
     try {
       const data = await this.client.getClassroomStatus();
@@ -1723,7 +1774,17 @@ class StudySprintApp {
       const prevError = String(prevState.last_error || '');
       const prevConnecting = Boolean(prevState.connecting);
       const prevSyncing = Boolean(prevState.syncing);
+      const prevLastSync = String(prevState.last_sync || '');
       this.state.classroom = data;
+
+      if (data.cloud_mode || (this.client && this.client.isCloudMode())) {
+        this.state.classroomBannerDismissed = true;
+        this.renderClassroomStatus();
+        if (!isInitial && data.last_sync && data.last_sync !== prevLastSync) {
+          await this.fetchData();
+        }
+        return;
+      }
 
       const nextError = String(data.last_error || '');
       if ((data.needs_login && !prevNeedsLogin) || (nextError && nextError !== prevError)) {
@@ -1798,6 +1859,7 @@ class StudySprintApp {
 
   renderClassroomStatus() {
     const c = this.state.classroom || {};
+    const isCloud = Boolean(c.cloud_mode || (this.client && this.client.isCloudMode()));
     const connected = Boolean(c.connected);
     const connecting = Boolean(c.connecting);
     const syncing = Boolean(c.syncing);
@@ -1805,12 +1867,29 @@ class StudySprintApp {
     const lastError = String(c.last_error || '').trim();
     const pwReady = c.playwright_ready !== false;
     const installHint = c.install_hint || '';
+    const signedIn = Boolean(this.client && this.client.user);
 
     const pill = document.getElementById('classroom-status-pill');
     if (pill) {
       pill.classList.remove('is-disconnected', 'is-needs-login', 'is-syncing', 'is-live', 'has-error');
       const textEl = pill.querySelector('.classroom-pill-text');
-      if (connecting) {
+      if (isCloud) {
+        pill.disabled = false;
+        if (!signedIn) {
+          pill.classList.add('is-disconnected');
+          if (textEl) textEl.textContent = 'Cloud Sign In';
+          pill.title = 'Sign in to load your synced Google Classroom tasks from Supabase.';
+        } else if (c.last_sync) {
+          pill.classList.add('is-live');
+          const ago = this.formatTimeAgo(c.last_sync);
+          if (textEl) textEl.textContent = `Cloud Sync • ${ago}`;
+          pill.title = 'Click to refresh synced tasks and logs from Supabase.';
+        } else {
+          pill.classList.add('is-disconnected');
+          if (textEl) textEl.textContent = 'Refresh Sync';
+          pill.title = 'Click to fetch latest tasks and Classroom sync logs from Supabase.';
+        }
+      } else if (connecting) {
         pill.classList.add('is-syncing');
         pill.disabled = true;
         if (textEl) textEl.textContent = 'Waiting for Login...';
@@ -1820,12 +1899,6 @@ class StudySprintApp {
         pill.disabled = true;
         if (textEl) textEl.textContent = 'Syncing Classroom...';
         pill.title = 'Fetching latest Google Classroom assignments...';
-      } else if (c.cloud_mode && !connected) {
-        pill.classList.add('is-disconnected');
-        pill.disabled = false;
-        const signedIn = Boolean(this.client && this.client.user);
-        if (textEl) textEl.textContent = signedIn ? 'Cloud Sync Ready' : 'Cloud Sign In';
-        pill.title = signedIn ? 'Synced via Google Apps Script; click to refresh from Supabase.' : 'Sign in to view Classroom sync status.';
       } else if (!connected || needsLogin) {
         pill.classList.add(needsLogin ? 'is-needs-login' : 'is-disconnected');
         if (lastError) pill.classList.add('has-error');
@@ -1859,7 +1932,7 @@ class StudySprintApp {
     const bannerSub = document.getElementById('classroom-reconnect-sub');
     const bannerActionLabel = document.getElementById('btn-classroom-banner-action-label');
     if (banner) {
-      if ((needsLogin || Boolean(lastError)) && !this.state.classroomBannerDismissed) {
+      if (!isCloud && (needsLogin || Boolean(lastError)) && !this.state.classroomBannerDismissed) {
         banner.classList.remove('hidden');
         if (bannerTitle) {
           if (needsLogin) {
@@ -1888,7 +1961,7 @@ class StudySprintApp {
     const hintBox = document.getElementById('classroom-playwright-hint');
     const hintCode = document.getElementById('classroom-playwright-hint-code');
     if (hintBox) {
-      if (!pwReady && installHint) {
+      if (!isCloud && !pwReady && installHint) {
         hintBox.classList.remove('hidden');
         if (hintCode) hintCode.textContent = installHint;
       } else {
@@ -1900,6 +1973,27 @@ class StudySprintApp {
     const settingsMeta = document.getElementById('classroom-settings-meta');
     const primaryBtn = document.getElementById('btn-classroom-connect-sync');
     const disconnectBtn = document.getElementById('btn-classroom-disconnect');
+
+    if (isCloud) {
+      if (settingsStatus) {
+        settingsStatus.textContent = !signedIn
+          ? 'Sign In Required'
+          : (c.last_sync ? 'Cloud Sync Active' : 'Cloud Ready');
+      }
+      if (settingsMeta) {
+        settingsMeta.textContent = !signedIn
+          ? 'Sign in with your Supabase account to view synced tasks.'
+          : (c.last_sync ? `Last cloud sync ${this.formatTimeAgo(c.last_sync)}` : 'No sync log recorded yet. Click Refresh Sync.');
+      }
+      if (primaryBtn) {
+        primaryBtn.disabled = false;
+        primaryBtn.textContent = signedIn ? 'Refresh Sync' : 'Sign In to Cloud';
+      }
+      if (disconnectBtn) {
+        disconnectBtn.classList.add('hidden');
+      }
+      return;
+    }
 
     if (settingsStatus) {
       if (connecting) settingsStatus.textContent = 'Waiting for 1-Time Login...';
@@ -1939,6 +2033,10 @@ class StudySprintApp {
   }
 
   async handleClassroomBannerAction() {
+    if (this.client && this.client.isCloudMode()) {
+      await this.handleClassroomPillClick();
+      return;
+    }
     const c = this.state.classroom || {};
     if (c.connecting || c.syncing) return;
     if (!c.connected || c.needs_login) {
@@ -1954,7 +2052,7 @@ class StudySprintApp {
         this.openCloudAuthModal();
       } else {
         await this.fetchData();
-        this.showToast('Synced latest Classroom updates from Supabase.');
+        this.showToast('Synced latest tasks from cloud');
       }
       return;
     }
@@ -1972,6 +2070,10 @@ class StudySprintApp {
   }
 
   async connectClassroom() {
+    if (this.client && this.client.isCloudMode()) {
+      await this.handleClassroomPillClick();
+      return;
+    }
     const prevState = this.state.classroom || {};
     if (prevState.playwright_ready !== false) {
       this.showToast('Opening Google Classroom sign-in window...');
@@ -2028,6 +2130,10 @@ class StudySprintApp {
   }
 
   async triggerClassroomSync() {
+    if (this.client && this.client.isCloudMode()) {
+      await this.handleClassroomPillClick();
+      return;
+    }
     try {
       this.state.classroom = { ...(this.state.classroom || {}), syncing: true };
       this.renderClassroomStatus();
@@ -2047,6 +2153,9 @@ class StudySprintApp {
   }
 
   async disconnectClassroom() {
+    if (this.client && this.client.isCloudMode()) {
+      return;
+    }
     if (!confirm('Disconnect Google Classroom? Saved session cookies will be cleared, while existing tasks remain in your list.')) return;
     try {
       const res = await fetch('/api/classroom/disconnect', { method: 'POST' });
@@ -2398,10 +2507,13 @@ class StudySprintApp {
   }
 
   async seedSampleData() {
+    if (this.client && this.client.isCloudMode()) {
+      this.showToast('Demo seeding is disabled in Cloud Mode.', 'error');
+      return;
+    }
     if (!confirm('Populate 5 course subjects and 16 diverse academic tasks?')) return;
     try {
-      const res = await fetch('/api/seed', { method: 'POST' });
-      const data = await res.json();
+      const data = await this.client.seedSampleData();
       if (!data.success) throw new Error(data.error);
       this.showToast('Demo dataset loaded!');
       await this.fetchData();
@@ -2413,8 +2525,7 @@ class StudySprintApp {
   async resetWorkspace() {
     if (!confirm('Clear all subjects and tasks? This cannot be undone.')) return;
     try {
-      const res = await fetch('/api/reset', { method: 'POST' });
-      const data = await res.json();
+      const data = await this.client.resetWorkspace();
       if (!data.success) throw new Error(data.error);
       this.showToast('Workspace reset to empty state.');
       await this.fetchData();

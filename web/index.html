@@ -512,7 +512,7 @@
         <div>
           <div class="eyebrow-pill">Preferences &amp; Persistence</div>
           <h1 class="hero-headline">Settings &amp; Workload Parameters</h1>
-          <p class="hero-subtext">Configure daily study hours, scheduling horizon, and manage local CSV persistence.</p>
+          <p class="hero-subtext" id="settings-hero-subtext">Configure daily study hours, scheduling horizon, and manage local CSV persistence.</p>
         </div>
       </div>
 
@@ -551,13 +551,13 @@
           </div>
         </div>
 
-        <div class="bezel-shell bento-col-6">
+        <div class="bezel-shell bento-col-6" id="settings-dataset-card">
           <div class="bezel-core settings-form-core">
-            <h3 class="settings-group-title">Dataset &amp; Persistence Controls</h3>
-            <p class="settings-desc">StudySprint persists all tasks and subjects locally in lightweight atomic CSV files (`subjects.csv` and `study_tasks.csv`).</p>
+            <h3 class="settings-group-title" id="settings-dataset-title">Dataset &amp; Persistence Controls</h3>
+            <p class="settings-desc" id="settings-dataset-desc">StudySprint persists all tasks and subjects locally in lightweight atomic CSV files (`subjects.csv` and `study_tasks.csv`).</p>
 
             <div class="data-actions-stack">
-              <div class="data-action-row">
+              <div class="data-action-row" id="settings-seed-row">
                 <div>
                   <h4 class="action-heading">Seed Comprehensive Demo Dataset</h4>
                   <p class="action-text">Populates 5 academic subjects and 16 diverse assignments, exams, and projects.</p>
@@ -565,7 +565,7 @@
                 <button class="btn-secondary-pill" onclick="app.seedSampleData()">Seed Data</button>
               </div>
 
-              <div class="data-action-row danger-row">
+              <div class="data-action-row danger-row" id="settings-reset-row">
                 <div>
                   <h4 class="action-heading">Reset Workspace to Empty</h4>
                   <p class="action-text">Clears all subjects and task records. (Cannot be undone without re-seeding).</p>
@@ -581,9 +581,9 @@
           <div class="bezel-core settings-form-core classroom-settings-core">
             <div class="classroom-settings-header">
               <div>
-                <div class="card-eyebrow">Automated Academic Ingestion</div>
-                <h3 class="settings-group-title" style="margin-bottom: 4px;">Google Classroom Auto-Sync</h3>
-                <p class="settings-desc" style="margin-bottom: 0;">Persistent 1-time browser login with automatic background assignment syncing, deduplication, and subject mapping.</p>
+                <div class="card-eyebrow" id="classroom-settings-eyebrow">Automated Academic Ingestion</div>
+                <h3 class="settings-group-title" id="classroom-settings-title" style="margin-bottom: 4px;">Google Classroom Auto-Sync</h3>
+                <p class="settings-desc" id="classroom-settings-desc" style="margin-bottom: 0;">Persistent 1-time browser login with automatic background assignment syncing, deduplication, and subject mapping.</p>
               </div>
               <div class="classroom-settings-status-box">
                 <span class="classroom-status-summary" id="classroom-settings-status">Not Connected</span>
@@ -597,7 +597,7 @@
             </div>
 
             <div class="classroom-settings-columns">
-              <div class="classroom-controls-col">
+              <div class="classroom-controls-col" id="classroom-local-toggles">
                 <div class="classroom-toggle-row">
                   <div>
                     <div class="toggle-label">Enable Background Auto-Sync</div>
