@@ -25,6 +25,8 @@ function getConfig_() {
     telegramBotToken: get("TELEGRAM_BOT_TOKEN"),
     telegramChatId: get("TELEGRAM_CHAT_ID"),
     driveRootFolderName: get("DRIVE_ROOT_FOLDER_NAME", "StudySprint Solutions") || "StudySprint Solutions",
+    studentName: get("STUDENT_NAME", "Karunya Paliwal") || "Karunya Paliwal",
+    studentRollNo: get("STUDENT_ROLL_NO", "C-C1-14") || "C-C1-14",
     maxAssignmentAgeDays: Math.max(1, parseInt(get("MAX_ASSIGNMENT_AGE_DAYS", "30"), 10) || 30),
     userContext: get("USER_CONTEXT", DEFAULT_USER_CONTEXT)
   };
@@ -498,7 +500,7 @@ function doPost(e) {
 
     const attachments = collectAttachments_(assignment.materials);
     const aiSolution = solveAssignmentWithAI(assignment, attachments);
-    const draftUrl = saveSolutionDoc_(cfg.driveRootFolderName, assignment.course_name, assignment, aiSolution);
+    const draftUrl = saveSolutionDoc_(cfg, assignment.course_name, assignment, aiSolution);
 
     supabaseRequest(
       "tasks?id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(cfg.supabaseUserId),
@@ -727,7 +729,20 @@ function parseInlineMarkdown_(raw) {
     let inner = tok;
     let style = "plain";
     if (tok.startsWith("**") && tok.endsWith("**")) {
-      inner = tok.slice(2, -2);
+      const boldBody = tok.slice(2, -2);
+      const codeRe = /`([^`\n]+)`/g;
+      let bLast = 0;
+      let cm;
+      let cleanBold = "";
+      while ((cm = codeRe.exec(boldBody)) !== null) {
+        if (cm.index > bLast) cleanBold += boldBody.slice(bLast, cm.index);
+        const cStart = start + cleanBold.length;
+        cleanBold += cm[1];
+        if (cm[1].length > 0) spans.push({ start: cStart, end: start + cleanBold.length - 1, style: "code" });
+        bLast = codeRe.lastIndex;
+      }
+      if (bLast < boldBody.length) cleanBold += boldBody.slice(bLast);
+      inner = cleanBold;
       style = "bold";
     } else if (tok.startsWith("*") && tok.endsWith("*")) {
       inner = tok.slice(1, -1);
@@ -846,16 +861,21 @@ function renderMarkdownToDoc_(body, markdown) {
   }
 }
 
-function saveSolutionDoc_(rootName, subjectName, assignment, aiSolution) {
+function saveSolutionDoc_(cfgOrRootName, subjectName, assignment, aiSolution) {
+  const isCfg = cfgOrRootName && typeof cfgOrRootName === "object";
+  const rootName = isCfg ? (cfgOrRootName.driveRootFolderName || "StudySprint Solutions") : String(cfgOrRootName || "StudySprint Solutions");
+  const studentName = (isCfg && cfgOrRootName.studentName) || "Karunya Paliwal";
+  const studentRollNo = (isCfg && cfgOrRootName.studentRollNo) || "C-C1-14";
+
   const folder = getOrCreateSubFolder_(rootName, subjectName);
-  const docTitle = assignment.title + " — StudySprint Draft";
+  const docTitle = assignment.title + " — " + subjectName + " (" + studentRollNo + ")";
   const doc = DocumentApp.create(docTitle);
   const body = doc.getBody();
   body.appendParagraph(assignment.title).setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  body.appendParagraph("Name: " + studentName);
+  body.appendParagraph("Roll No: " + studentRollNo);
   body.appendParagraph("Subject: " + subjectName);
-  body.appendParagraph("Due Date: " + (assignment.due_date || "No due date"));
-  if (assignment.classroom_url) body.appendParagraph("Classroom URL: " + assignment.classroom_url);
-  body.appendParagraph("AI Model: " + aiSolution.modelUsed + " | Estimated Hours: " + aiSolution.estimatedHours + "h");
+  if (assignment.due_date) body.appendParagraph("Due Date: " + assignment.due_date);
   body.appendHorizontalRule();
   renderMarkdownToDoc_(body, aiSolution.fullDraft);
   doc.saveAndClose();
