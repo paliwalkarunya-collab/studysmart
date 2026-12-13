@@ -290,7 +290,7 @@
         name: row.name || '',
         description: row.description || '',
         color: row.color || '#3B82F6',
-        icon: row.icon || '📚',
+        icon: row.icon || 'book',
         created_at: row.created_at || ''
       };
     }
@@ -549,7 +549,7 @@
         return res.json();
       }
       const user = this._requireUser();
-      const row = { user_id: user.id, name: payload.name, description: payload.description || '', color: payload.color || '#3B82F6', icon: payload.icon || '📚' };
+      const row = { user_id: user.id, name: payload.name, description: payload.description || '', color: payload.color || '#3B82F6', icon: payload.icon || 'book' };
       const q = subId
         ? this.supabase.from('subjects').update(row).eq('id', subId).eq('user_id', user.id)
         : this.supabase.from('subjects').insert([row]);

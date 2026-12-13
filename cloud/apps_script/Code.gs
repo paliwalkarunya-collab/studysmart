@@ -70,6 +70,7 @@ function isSkippableStudyMaterial_(cw, dueDate) {
 function fetchAssignments() {
   const cfg = getConfig_();
   try {
+    const courses = [];
     const items = [];
     const nowMs = Date.now();
     const tz = Session.getScriptTimeZone();
@@ -79,8 +80,10 @@ function fetchAssignments() {
     let coursePageToken = null;
 
     do {
-      const courseResp = Classroom.Courses.list({ courseStates: ["ACTIVE"], pageSize: 50, pageToken: coursePageToken || undefined });
+      const courseResp = Classroom.Courses.list({ courseStates: ["ACTIVE"], pageSize: 100, pageToken: coursePageToken || undefined });
       for (const course of (courseResp.courses || [])) {
+        const courseName = course.name || "Google Classroom";
+        courses.push({ id: String(course.id), name: courseName });
         let cwPageToken = null;
         do {
           const cwResp = Classroom.Courses.CourseWork.list(course.id, { courseWorkStates: ["PUBLISHED"], pageSize: 50, pageToken: cwPageToken || undefined });
@@ -102,7 +105,7 @@ function fetchAssignments() {
               classroom_id: "/c/" + course.id + "/a/" + cw.id,
               classroom_course_id: String(course.id),
               classroom_work_id: String(cw.id),
-              course_name: course.name || "Google Classroom",
+              course_name: courseName,
               title: cw.title || "Untitled Assignment",
               description: cw.description || "",
               due_date: dueDate,
@@ -117,11 +120,20 @@ function fetchAssignments() {
       coursePageToken = courseResp.nextPageToken || null;
     } while (coursePageToken);
 
-    Logger.log("Fetched %s pending assignments via Classroom API.", items.length);
-    return { source: "classroom_api", items: items };
+    Logger.log("Fetched %s active courses and %s pending assignments via Classroom API.", courses.length, items.length);
+    return { source: "classroom_api", courses: courses, items: items };
   } catch (err) {
     Logger.log("Classroom API unavailable (%s). Falling back to GmailApp...", err.message);
-    return { source: "gmail_fallback", items: fetchAssignmentsFromGmail_() };
+    const gmailItems = fetchAssignmentsFromGmail_();
+    const seenCourse = {};
+    const courses = [];
+    for (const it of gmailItems) {
+      if (it.course_name && !seenCourse[it.course_name]) {
+        seenCourse[it.course_name] = true;
+        courses.push({ id: it.classroom_course_id || "", name: it.course_name });
+      }
+    }
+    return { source: "gmail_fallback", courses: courses, items: gmailItems };
   }
 }
 
@@ -235,7 +247,7 @@ function upsertSubject_(cfg, subjectName) {
     name: subjectName,
     description: "Synced from Google Classroom (Apps Script)",
     color: pickSubjectColor_(subjectName),
-    icon: "📘"
+    icon: "book"
   }];
   const rows = supabaseRequest("subjects?on_conflict=" + encodeURIComponent("user_id,name"), "POST", payload, { Prefer: "resolution=merge-duplicates,return=representation" });
   return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
@@ -270,6 +282,12 @@ function runHourlySync() {
   let skipped = 0;
   let pushesSent = 0;
   const subjectCache = {};
+
+  for (const course of (fetched.courses || [])) {
+    if (course && course.name && !subjectCache[course.name]) {
+      subjectCache[course.name] = upsertSubject_(cfg, course.name);
+    }
+  }
 
   for (const item of fetched.items) {
     if (!subjectCache[item.course_name]) {

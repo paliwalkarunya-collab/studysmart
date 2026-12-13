@@ -964,7 +964,7 @@ class StudySprintApp {
     const folders = subjects.map(sub => ({
       id: sub.subject_id,
       name: sub.name,
-      icon: sub.icon || '📚',
+      icon: this.getSubjectMonogram(sub),
       color: sub.color || '#3B82F6',
       isUncategorized: false,
       tasks: tasks.filter(t => t.subject_id === sub.subject_id)
@@ -975,7 +975,7 @@ class StudySprintApp {
       folders.push({
         id: '__uncategorized__',
         name: 'Uncategorized',
-        icon: '🗂️',
+        icon: 'UN',
         color: '#64748B',
         isUncategorized: true,
         tasks: uncategorizedTasks
@@ -1072,7 +1072,7 @@ class StudySprintApp {
     const isUncat = folderId === '__uncategorized__';
     const subject = isUncat ? null : subjects.find(s => s.subject_id === folderId);
     const folderName = subject ? subject.name : 'Uncategorized';
-    const folderIcon = subject ? (subject.icon || '📚') : '🗂️';
+    const folderIcon = subject ? this.getSubjectMonogram(subject) : 'UN';
     const folderColor = subject ? (subject.color || '#3B82F6') : '#64748B';
 
     if (breadcrumbBar) {
@@ -1208,6 +1208,47 @@ class StudySprintApp {
   // =========================================================================
   // SUBJECTS RENDERING
   // =========================================================================
+  getSubjectMonogram(sub) {
+    const rawIcon = String((sub && sub.icon) || '').trim();
+    const isCorruptedOrEmoji =
+      !rawIcon ||
+      rawIcon.toLowerCase() === 'book' ||
+      rawIcon.includes('ðŸ') ||
+      rawIcon.includes('\uFFFD') ||
+      /[^\x20-\x7E]/.test(rawIcon);
+
+    if (!isCorruptedOrEmoji && /^[A-Za-z0-9]{1,3}$/.test(rawIcon)) {
+      return rawIcon.toUpperCase();
+    }
+
+    const cleanName = String((sub && sub.name) || 'Course')
+      .replace(/[^\x20-\x7E]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const tokens = cleanName
+      .split(/[\s\-_/:&()]+/)
+      .map(w => w.trim())
+      .filter(Boolean);
+
+    const codeCandidate = tokens.find(t =>
+      /^[A-Z]{2,3}$/.test(t) && !['PE', 'OE', 'SEM', 'LAB', 'AND', 'FOR', 'THE'].includes(t)
+    );
+    if (codeCandidate) return codeCandidate.slice(0, 2);
+
+    const words = tokens.filter(t =>
+      t.length > 0 && !['pe', 'oe', 'i', 'ii', 'iii', 'iv', 'v', 'the', 'and', 'of', 'in', 'for', 'to', 'lab'].includes(t.toLowerCase())
+    );
+    const pool = words.length > 0 ? words : tokens;
+    if (pool.length >= 2) {
+      return (pool[0][0] + pool[1][0]).toUpperCase();
+    }
+    if (pool.length === 1) {
+      return pool[0].slice(0, 2).toUpperCase();
+    }
+    return 'SB';
+  }
+
   renderSubjects() {
     const container = document.getElementById('subjects-grid-container');
     const { subjects, tasks, subject_analytics } = this.state;
@@ -1232,13 +1273,15 @@ class StudySprintApp {
       const completedCount = subTasks.filter(t => t.status === 'completed').length;
       const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
       const remHours = (analytics.remaining_hours || 0).toFixed(1);
+      const monogram = this.getSubjectMonogram(sub);
+      const accent = sub.color || '#3B82F6';
 
       shell.innerHTML = `
         <div class="bezel-core subject-card-core">
           <div>
             <div class="sub-header-line">
-              <div class="sub-icon-avatar" style="border: 1px solid ${sub.color || '#3B82F6'}40;">
-                <span>${sub.icon || '📚'}</span>
+              <div class="sub-icon-avatar sub-monogram-badge" style="border: 1px solid ${accent}; border-left: 4px solid ${accent};">
+                <span>${this.escapeHtml(monogram)}</span>
               </div>
               <button class="btn-delete-icon" title="Delete Subject" onclick="event.stopPropagation(); app.deleteSubject('${this.escapeHtml(sub.subject_id)}')">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -1392,7 +1435,7 @@ class StudySprintApp {
     document.getElementById('form-sub-id').value = '';
     document.getElementById('modal-subject-title').textContent = 'Add Course Subject';
     document.getElementById('form-sub-color').value = '#3B82F6';
-    document.getElementById('form-sub-icon').value = '📚';
+    document.getElementById('form-sub-icon').value = 'book';
     document.getElementById('modal-subject').classList.remove('hidden');
   }
 

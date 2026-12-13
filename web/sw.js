@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studysprint-shell-v7';
+const CACHE_NAME = 'studysprint-shell-v8';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

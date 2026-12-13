@@ -53,3 +53,7 @@ alter table public.tasks drop constraint if exists tasks_draft_status_check;
 alter table public.tasks
   add constraint tasks_draft_status_check
   check (draft_status in ('idle', 'solving', 'ready', 'failed'));
+
+-- 3. Fix corrupted UTF-8 mojibake / empty subject icons
+UPDATE public.subjects SET icon = 'book' WHERE icon LIKE '%ðŸ%' OR icon IS NULL;
+ALTER TABLE public.subjects ALTER COLUMN icon SET DEFAULT 'book';

@@ -13,7 +13,7 @@ create table if not exists public.subjects (
   name text not null,
   description text default '',
   color text default '#3B82F6',
-  icon text default '📘',
+  icon text default 'book',
   created_at timestamptz default now(),
   unique (user_id, name)
 );
