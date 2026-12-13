@@ -83,3 +83,20 @@ test-results/
 browser_profile/
 user_data/
 node_modules/
+
+# Cloudflare Pages / Wrangler Local Secrets & State
+.dev.vars
+.dev.vars.*
+.wrangler/
+
+# SQLite Extras (WAL/Journal files)
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Supabase CLI & Apps Script (clasp) Tokens
+supabase/.temp/
+.clasprc.json
