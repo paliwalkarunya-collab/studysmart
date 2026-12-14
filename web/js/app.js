@@ -232,20 +232,140 @@ class StudySprintApp {
   }
 
   bindEvents() {
-    // Form sliders real-time label update
-    const diffSlider = document.getElementById('form-task-difficulty');
-    const prepSlider = document.getElementById('form-task-prep');
-    const prioSlider = document.getElementById('form-task-priority');
+    const bindInput = (id, fn) => document.getElementById(id)?.addEventListener('input', fn);
+    const bindChange = (id, fn) => document.getElementById(id)?.addEventListener('change', fn);
+    const bindSubmit = (id, fn) => document.getElementById(id)?.addEventListener('submit', e => {
+      e.preventDefault();
+      fn(e);
+    });
 
-    if (diffSlider) {
-      diffSlider.addEventListener('input', () => this.updateTaskFormSliders());
-    }
-    if (prepSlider) {
-      prepSlider.addEventListener('input', () => this.updateTaskFormSliders());
-    }
-    if (prioSlider) {
-      prioSlider.addEventListener('input', () => this.updateTaskFormSliders());
-    }
+    // Form sliders & inputs
+    bindInput('form-task-difficulty', () => this.updateTaskFormSliders());
+    bindInput('form-task-prep', () => this.updateTaskFormSliders());
+    bindInput('form-task-priority', () => this.updateTaskFormSliders());
+    bindInput('whatif-daily-hours', e => this.onWhatIfSliderInput(e.target.value));
+    bindInput('task-search-input', () => this.onTaskSearchChange());
+    bindInput('setting-daily-hours', e => {
+      const prev = document.getElementById('setting-hours-preview');
+      if (prev) prev.textContent = `${parseFloat(e.target.value).toFixed(1)} hrs`;
+      this.markSettingsDirty();
+    });
+    bindInput('setting-horizon', e => {
+      const prev = document.getElementById('setting-horizon-preview');
+      if (prev) prev.textContent = `${e.target.value} days`;
+      this.markSettingsDirty();
+    });
+    bindInput('setting-semester', () => this.markSettingsDirty());
+
+    // Select & checkbox changes
+    ['filter-subject-select', 'filter-type-select', 'filter-source-select', 'sort-task-select'].forEach(id => {
+      bindChange(id, () => this.onTaskFilterChange());
+    });
+    bindChange('chat-model-select', e => this.setChatModel(e.target.value));
+    ['setting-classroom-auto-sync', 'setting-classroom-interval', 'setting-classroom-auto-complete', 'setting-classroom-ai-estimate'].forEach(id => {
+      bindChange(id, () => this.markSettingsDirty());
+    });
+    bindChange('focus-custom-minutes', e => this.onFocusCustomChange(e.target.value));
+
+    // Form submissions
+    bindSubmit('task-form', () => this.submitTaskForm());
+    bindSubmit('subject-form', () => this.submitSubjectForm());
+    bindSubmit('cloud-auth-form', () => this.submitCloudAuthForm());
+
+    // Chat enter-to-send
+    document.getElementById('full-chat-input')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        this.sendChatMessage('full');
+      }
+    });
+    document.getElementById('floating-chat-input')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.sendChatMessage('floating');
+      }
+    });
+
+    // Modal backdrop clicks
+    const modalClosers = {
+      'modal-task': () => this.closeTaskModal(),
+      'modal-subject': () => this.closeSubjectModal(),
+      'modal-score-explain': () => this.closeScoreExplainModal(),
+      'modal-task-detail': () => this.closeTaskDetailModal(),
+      'modal-cloud-auth': () => this.closeCloudAuthModal()
+    };
+    Object.entries(modalClosers).forEach(([modalId, closeFn]) => {
+      document.getElementById(modalId)?.addEventListener('click', e => {
+        if (e.target && e.target.id === modalId) closeFn();
+      });
+    });
+
+    // Delegated click handler for all data-action controls (strict CSP safe)
+    document.addEventListener('click', e => {
+      const target = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+      if (!target) return;
+      const action = target.dataset.action;
+      if (target.dataset.stopPropagation === 'true') e.stopPropagation();
+
+      switch (action) {
+        case 'switch-tab': this.switchTab(target.dataset.tab); break;
+        case 'classroom-pill-click': this.handleClassroomPillClick(); break;
+        case 'toggle-floating-chat': this.toggleFloatingChat(); break;
+        case 'toggle-theme': this.toggleTheme(); break;
+        case 'cloud-auth-action': this.handleCloudAuthAction(); break;
+        case 'open-new-task-modal': this.openNewTaskModal(target.dataset.subjectId || null); break;
+        case 'open-quick-focus': this.openQuickFocusFromNav(); break;
+        case 'classroom-banner-action': this.handleClassroomBannerAction(); break;
+        case 'dismiss-reconnect-banner': this.dismissReconnectBanner(); break;
+        case 'export-ics': this.exportScheduleIcs(); break;
+        case 'reset-whatif': this.resetWhatIfPreview(); break;
+        case 'apply-whatif': this.applyWhatIfCapacity(); break;
+        case 'set-task-layout': this.setTaskLayoutMode(target.dataset.mode); break;
+        case 'set-task-filter': this.setTaskFilterView(target.dataset.view); break;
+        case 'open-new-subject-modal': this.openNewSubjectModal(); break;
+        case 'send-preset-prompt': this.sendPresetPrompt(target.dataset.prompt || ''); break;
+        case 'clear-chat-history': this.clearChatHistory(); break;
+        case 'send-chat': this.sendChatMessage(target.dataset.source || 'full'); break;
+        case 'save-settings': this.saveSettings(); break;
+        case 'seed-sample-data': this.seedSampleData(); break;
+        case 'reset-workspace': this.resetWorkspace(); break;
+        case 'add-classroom-mapping': this.addClassroomMappingRow(); break;
+        case 'disconnect-classroom': this.disconnectClassroom(); break;
+        case 'save-classroom-settings': this.saveClassroomSettings(); break;
+        case 'toggle-push': this.togglePushNotifications(); break;
+        case 'send-test-push': this.sendTestPushNotification(); break;
+        case 'close-modal': modalClosers[target.dataset.modal]?.(); break;
+        case 'toggle-drawer-size': this.toggleDrawerSize(); break;
+        case 'open-chat-tab': this.switchTab('chat'); this.closeFloatingChat(); break;
+        case 'close-floating-chat': this.closeFloatingChat(); break;
+        case 'close-focus-timer': this.closeFocusTimer(); break;
+        case 'set-focus-preset': this.setFocusPreset(Number(target.dataset.minutes || 25)); break;
+        case 'toggle-focus-timer': this.toggleFocusTimer(); break;
+        case 'log-stop-focus-timer': this.logAndStopFocusTimer(false); break;
+        case 'reset-focus-timer': this.resetFocusTimer(); break;
+        case 'log-focus-1m': this.logAndStopFocusTimer(false, true); break;
+        case 'cloud-signup': this.submitCloudAuthForm(true); break;
+        case 'open-focus-timer':
+          if (target.dataset.closeDetail === 'true') this.closeTaskDetailModal();
+          this.openFocusTimer(target.dataset.taskId);
+          break;
+        case 'complete-task':
+          this.completeTask(target.dataset.taskId);
+          if (target.dataset.closeDetail === 'true') this.closeTaskDetailModal();
+          break;
+        case 'reopen-task':
+          this.reopenTask(target.dataset.taskId);
+          if (target.dataset.closeDetail === 'true') this.closeTaskDetailModal();
+          break;
+        case 'delete-task': this.deleteTask(target.dataset.taskId); break;
+        case 'open-task-detail': this.openTaskDetailModal(target.dataset.taskId); break;
+        case 'open-score-explain': this.openScoreExplainModal(target.dataset.taskId); break;
+        case 'solve-task-ai': this.solveTaskWithAI(target.dataset.taskId); break;
+        case 'close-subject-folder': this.closeSubjectFolder(); break;
+        case 'toggle-folder-group': this.toggleFolderGroup(target.dataset.groupKey); break;
+        case 'delete-subject': this.deleteSubject(target.dataset.subjectId); break;
+      }
+    });
 
     // Dismiss floating assistant and modals on Escape
     document.addEventListener('keydown', (e) => {
@@ -258,8 +378,6 @@ class StudySprintApp {
         this.closeCloudAuthModal();
       }
     });
-
-    // Escape dismissal already bound above
   }
 
   // =========================================================================
@@ -436,7 +554,7 @@ class StudySprintApp {
           const matchedTask = tasks.find(t => t.task_id === sess.task_id) || {};
           const row = document.createElement('div');
           row.className = 'session-row';
-          const subColor = sess.subject_color || this.getSubjectColor(sess.subject_id) || '#3B82F6';
+          const subColor = this.getSafeHexColor(sess.subject_color || this.getSubjectColor(sess.subject_id));
           const sessTitle = sess.task_title || sess.title || matchedTask.title || 'Study Session';
           const splitBadge = sess.is_split
             ? `<span class="split-tag">${sess.split_part ? `Split: Part ${sess.split_part}` : 'Split Session'}</span>`
@@ -462,10 +580,10 @@ class StudySprintApp {
             </div>
             <div class="session-right">
               <span class="session-duration-badge">${(sess.allocated_hours || 0).toFixed(1)} hrs</span>
-              <button type="button" class="btn-focus-trigger" title="Start Pomodoro Focus Timer" onclick="app.openFocusTimer('${this.escapeHtml(sess.task_id)}')">
+              <button type="button" class="btn-focus-trigger" title="Start Pomodoro Focus Timer" data-action="open-focus-timer" data-task-id="${this.escapeHtml(sess.task_id)}">
                 <span>Start Focus</span>
               </button>
-              <button class="btn-complete-quick" title="Mark Task Complete" onclick="app.completeTask('${this.escapeHtml(sess.task_id)}')">
+              <button type="button" class="btn-complete-quick" title="Mark Task Complete" data-action="complete-task" data-task-id="${this.escapeHtml(sess.task_id)}">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
               </button>
             </div>`;
@@ -511,7 +629,7 @@ class StudySprintApp {
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
               <span class="score-pill-mini">${Math.round(t.priority_score || 0)}</span>
-              <button class="btn-complete-quick" title="Mark Complete" onclick="app.completeTask('${this.escapeHtml(t.task_id)}')">
+              <button type="button" class="btn-complete-quick" title="Mark Complete" data-action="complete-task" data-task-id="${this.escapeHtml(t.task_id)}">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
               </button>
             </div>`;
@@ -584,7 +702,7 @@ class StudySprintApp {
         day.sessions.forEach(sess => {
           const matchedTask = (tasks || []).find(t => t.task_id === sess.task_id) || {};
           const sessTitle = sess.task_title || sess.title || matchedTask.title || 'Study Session';
-          const subColor = sess.subject_color || this.getSubjectColor(sess.subject_id) || '#3B82F6';
+          const subColor = this.getSafeHexColor(sess.subject_color || this.getSubjectColor(sess.subject_id));
           const splitText = sess.is_split ? (sess.split_part ? `• Split Part ${sess.split_part}` : '• Split Session') : '';
           const classroomBadge = this.renderClassroomBadgeHtml(
             sess.source || matchedTask.source,
@@ -768,7 +886,7 @@ class StudySprintApp {
     const isOverdue = !isCompleted && this.isTaskOverdue(task);
     const isMissingOrOverdue = isMissing || isOverdue;
     const missingLabel = isMissing ? 'Missing' : 'Overdue';
-    const subColor = task.subject_color || this.getSubjectColor(task.subject_id) || '#6366f1';
+    const subColor = this.getSafeHexColor(task.subject_color || this.getSubjectColor(task.subject_id), '#6366f1');
     const classroomBadge = this.renderClassroomBadgeHtml(task.source, task.external_url || task.classroom_url);
     const safeClassroomUrl = this.getSafeExternalUrl(task.external_url || task.classroom_url);
     const classroomActionBtn = safeClassroomUrl
@@ -795,7 +913,7 @@ class StudySprintApp {
         </div>
 
         <div class="task-main-info">
-          <h3 class="task-title task-title-clickable" style="${isCompleted ? 'text-decoration: line-through; opacity: 0.72;' : ''}" title="Open task details" onclick="app.openTaskDetailModal('${this.escapeHtml(task.task_id)}')">${this.escapeHtml(task.title)}</h3>
+          <h3 class="task-title task-title-clickable" style="${isCompleted ? 'text-decoration: line-through; opacity: 0.72;' : ''}" title="Open task details" data-action="open-task-detail" data-task-id="${this.escapeHtml(task.task_id)}">${this.escapeHtml(task.title)}</h3>
           <div class="task-top-badges">
             <span class="task-meta-badge">Due: ${this.escapeHtml(task.deadline || 'No due date')}</span>
             <span class="task-meta-badge is-hours" title="${remHours}h remaining of ${estHours}h">${estHours}h est.</span>
@@ -823,10 +941,10 @@ class StudySprintApp {
           <div class="task-action-links">
             ${classroomActionBtn}
             ${solveActionHtml}
-            <button type="button" class="btn-explain-trigger" onclick="app.openTaskDetailModal('${this.escapeHtml(task.task_id)}')">
+            <button type="button" class="btn-explain-trigger" data-action="open-task-detail" data-task-id="${this.escapeHtml(task.task_id)}">
               <span>Details</span>
             </button>
-            <button class="btn-explain-trigger" onclick="app.openScoreExplainModal('${this.escapeHtml(task.task_id)}')">
+            <button type="button" class="btn-explain-trigger" data-action="open-score-explain" data-task-id="${this.escapeHtml(task.task_id)}">
               <span>Why this score?</span>
               <span>↗</span>
             </button>
@@ -834,19 +952,19 @@ class StudySprintApp {
 
           <div class="task-btn-cluster">
             ${isCompleted ? `
-              <button class="btn-reopen-pill" onclick="app.reopenTask('${this.escapeHtml(task.task_id)}')">
+              <button type="button" class="btn-reopen-pill" data-action="reopen-task" data-task-id="${this.escapeHtml(task.task_id)}">
                 <span>Reopen</span>
               </button>
             ` : `
-              <button type="button" class="btn-focus-trigger" title="Start Pomodoro Focus Timer" onclick="app.openFocusTimer('${this.escapeHtml(task.task_id)}')">
+              <button type="button" class="btn-focus-trigger" title="Start Pomodoro Focus Timer" data-action="open-focus-timer" data-task-id="${this.escapeHtml(task.task_id)}">
                 <span>Start Focus</span>
               </button>
-              <button class="btn-complete-pill" onclick="app.completeTask('${this.escapeHtml(task.task_id)}')">
+              <button type="button" class="btn-complete-pill" data-action="complete-task" data-task-id="${this.escapeHtml(task.task_id)}">
                 <span>Complete</span>
                 <span>✓</span>
               </button>
             `}
-            <button class="btn-delete-icon" title="Delete Task" onclick="app.deleteTask('${this.escapeHtml(task.task_id)}')">
+            <button type="button" class="btn-delete-icon" title="Delete Task" data-action="delete-task" data-task-id="${this.escapeHtml(task.task_id)}">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             </button>
           </div>
@@ -965,7 +1083,7 @@ class StudySprintApp {
       id: sub.subject_id,
       name: sub.name,
       icon: this.getSubjectMonogram(sub),
-      color: sub.color || '#3B82F6',
+      color: this.getSafeHexColor(sub.color),
       isUncategorized: false,
       tasks: tasks.filter(t => t.subject_id === sub.subject_id)
     }));
@@ -1073,15 +1191,15 @@ class StudySprintApp {
     const subject = isUncat ? null : subjects.find(s => s.subject_id === folderId);
     const folderName = subject ? subject.name : 'Uncategorized';
     const folderIcon = subject ? this.getSubjectMonogram(subject) : 'UN';
-    const folderColor = subject ? (subject.color || '#3B82F6') : '#64748B';
+    const folderColor = subject ? this.getSafeHexColor(subject.color) : '#64748B';
 
     if (breadcrumbBar) {
       breadcrumbBar.classList.remove('hidden');
-      const addTargetAttr = subject ? `'${this.escapeHtml(subject.subject_id)}'` : 'null';
+      const addTargetAttr = subject ? ` data-subject-id="${this.escapeHtml(subject.subject_id)}"` : '';
       const addLabel = subject ? `+ Add Task to ${this.escapeHtml(folderName)}` : '+ Add Task';
       breadcrumbBar.innerHTML = `
         <div class="folder-breadcrumb-left">
-          <button type="button" id="btn-folder-back" class="folder-back-btn" onclick="app.closeSubjectFolder()">
+          <button type="button" id="btn-folder-back" class="folder-back-btn" data-action="close-subject-folder">
             <span>← All Folders</span>
           </button>
           <span class="folder-crumb-sep">/</span>
@@ -1090,7 +1208,7 @@ class StudySprintApp {
             <span>${this.escapeHtml(folderName)}</span>
           </span>
         </div>
-        <button type="button" id="btn-add-task-to-folder" class="btn-island-primary" onclick="app.openNewTaskModal(${addTargetAttr})">
+        <button type="button" id="btn-add-task-to-folder" class="btn-island-primary" data-action="open-new-task-modal"${addTargetAttr}>
           <span>${addLabel}</span>
         </button>`;
     }
@@ -1144,7 +1262,7 @@ class StudySprintApp {
       const header = document.createElement('div');
       header.className = 'folder-group-header';
       header.innerHTML = `
-        <button type="button" class="folder-group-title-btn" onclick="app.toggleFolderGroup('${groupKey}')">
+        <button type="button" class="folder-group-title-btn" data-action="toggle-folder-group" data-group-key="${this.escapeHtml(groupKey)}">
           <span>${collapsed ? '▸' : '▾'}</span>
           <span>${this.escapeHtml(title)}</span>
           <span class="folder-group-count ${isOverdue ? 'is-overdue' : ''}">${items.length}</span>
@@ -1274,7 +1392,7 @@ class StudySprintApp {
       const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
       const remHours = (analytics.remaining_hours || 0).toFixed(1);
       const monogram = this.getSubjectMonogram(sub);
-      const accent = sub.color || '#3B82F6';
+      const accent = this.getSafeHexColor(sub.color);
 
       shell.innerHTML = `
         <div class="bezel-core subject-card-core">
@@ -1283,7 +1401,7 @@ class StudySprintApp {
               <div class="sub-icon-avatar sub-monogram-badge" style="border: 1px solid ${accent}; border-left: 4px solid ${accent};">
                 <span>${this.escapeHtml(monogram)}</span>
               </div>
-              <button class="btn-delete-icon" title="Delete Subject" onclick="event.stopPropagation(); app.deleteSubject('${this.escapeHtml(sub.subject_id)}')">
+              <button type="button" class="btn-delete-icon" title="Delete Subject" data-action="delete-subject" data-subject-id="${this.escapeHtml(sub.subject_id)}" data-stop-propagation="true">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -1307,7 +1425,7 @@ class StudySprintApp {
           </div>
 
           <div class="day-progress-bar-wrap" style="margin-bottom: 0;">
-            <div class="day-progress-fill" style="width: ${pct}%; background: ${sub.color || '#3B82F6'};"></div>
+            <div class="day-progress-fill" style="width: ${pct}%; background: ${accent};"></div>
           </div>
         </div>`;
 
@@ -1552,7 +1670,7 @@ class StudySprintApp {
     if (safeDraftUrl) {
       const openBtn = `<a class="btn-ai-draft-link" href="${this.escapeHtml(safeDraftUrl)}" target="_blank" rel="noopener noreferrer" title="Open AI Solution Draft in Google Docs">Open AI Draft ↗</a>`;
       if (isCloud && !compact) {
-        return `${openBtn}<button type="button" class="btn-regen-ai" title="Regenerate AI Google Doc Draft" onclick="app.solveTaskWithAI('${safeId}')">Regenerate</button>`;
+        return `${openBtn}<button type="button" class="btn-regen-ai" title="Regenerate AI Google Doc Draft" data-action="solve-task-ai" data-task-id="${safeId}">Regenerate</button>`;
       }
       return openBtn;
     }
@@ -1561,7 +1679,7 @@ class StudySprintApp {
       const failedHint = task.draft_status === 'failed'
         ? 'Previous AI solve failed — click to retry'
         : 'Generate structured Google Doc solution & time estimate with Gemini';
-      return `<button type="button" class="btn-solve-ai" title="${this.escapeHtml(failedHint)}" onclick="app.solveTaskWithAI('${safeId}')">
+      return `<button type="button" class="btn-solve-ai" title="${this.escapeHtml(failedHint)}" data-action="solve-task-ai" data-task-id="${safeId}">
         <span>${task.draft_status === 'failed' ? 'Retry Solve with AI' : 'Solve with AI'}</span>
       </button>`;
     }
@@ -1620,9 +1738,9 @@ class StudySprintApp {
       const solveHtml = this.renderTaskSolveActionHtml(task, false);
       const safeId = this.escapeHtml(task.task_id);
       const statusBtn = isCompleted
-        ? `<button type="button" class="btn-reopen-pill" onclick="app.reopenTask('${safeId}'); app.closeTaskDetailModal();">Reopen</button>`
-        : `<button type="button" class="btn-focus-trigger" onclick="app.closeTaskDetailModal(); app.openFocusTimer('${safeId}')">Start Focus</button>
-           <button type="button" class="btn-complete-pill" onclick="app.completeTask('${safeId}'); app.closeTaskDetailModal();">Complete ✓</button>`;
+        ? `<button type="button" class="btn-reopen-pill" data-action="reopen-task" data-task-id="${safeId}" data-close-detail="true">Reopen</button>`
+        : `<button type="button" class="btn-focus-trigger" data-action="open-focus-timer" data-task-id="${safeId}" data-close-detail="true">Start Focus</button>
+           <button type="button" class="btn-complete-pill" data-action="complete-task" data-task-id="${safeId}" data-close-detail="true">Complete ✓</button>`;
 
       actionsEl.innerHTML = `
         <div class="task-action-links">${classroomBtn}${solveHtml}</div>
@@ -1682,7 +1800,12 @@ class StudySprintApp {
   // =========================================================================
   getSubjectColor(subjectId) {
     const sub = (this.state.subjects || []).find(s => s.subject_id === subjectId);
-    return sub && sub.color ? sub.color : '#3B82F6';
+    return this.getSafeHexColor(sub && sub.color, '#3B82F6');
+  }
+
+  getSafeHexColor(color, fallback = '#3B82F6') {
+    const trimmed = String(color || '').trim();
+    return /^#[0-9a-fA-F]{3,8}$/.test(trimmed) ? trimmed : fallback;
   }
 
   getSafeExternalUrl(url) {
@@ -2677,7 +2800,7 @@ class StudySprintApp {
     if (!autoCompleted && !forceMinimumOneMinute && elapsedSeconds < 60) {
       const hintEl = document.getElementById('focus-timer-hint');
       if (hintEl) {
-        hintEl.innerHTML = `<span>Focus at least 1 minute before logging.</span><button type="button" class="focus-quick-log-btn" onclick="app.logAndStopFocusTimer(false, true)">Log 1m</button>`;
+        hintEl.innerHTML = `<span>Focus at least 1 minute before logging.</span><button type="button" class="focus-quick-log-btn" data-action="log-focus-1m">Log 1m</button>`;
         hintEl.classList.remove('hidden');
       }
       this.showToast('Focus at least 1 minute before logging.', 'error');
@@ -2955,27 +3078,27 @@ class StudySprintApp {
 
         <div class="chat-welcome-chips-label">Suggested Inquiries</div>
         <div class="chat-welcome-chips-grid">
-          <button class="welcome-chip-btn" onclick="app.sendPresetPrompt('What should I study today?')">
+          <button type="button" class="welcome-chip-btn" data-action="send-preset-prompt" data-prompt="What should I study today?">
             <span>📅</span>
             <span>What should I study today?</span>
           </button>
-          <button class="welcome-chip-btn" onclick="app.sendPresetPrompt('Which deadlines are coming up?')">
+          <button type="button" class="welcome-chip-btn" data-action="send-preset-prompt" data-prompt="Which deadlines are coming up?">
             <span>⏳</span>
             <span>Which deadlines are coming up?</span>
           </button>
-          <button class="welcome-chip-btn" onclick="app.sendPresetPrompt('Which subject needs the most attention?')">
+          <button type="button" class="welcome-chip-btn" data-action="send-preset-prompt" data-prompt="Which subject needs the most attention?">
             <span>🎯</span>
             <span>Which subject needs the most attention?</span>
           </button>
-          <button class="welcome-chip-btn" onclick="app.sendPresetPrompt('Help me plan my next 2 hours.')">
+          <button type="button" class="welcome-chip-btn" data-action="send-preset-prompt" data-prompt="Help me plan my next 2 hours.">
             <span>⏱️</span>
             <span>Help me plan my next 2 hours.</span>
           </button>
-          <button class="welcome-chip-btn" onclick="app.sendPresetPrompt('Explain my study progress.')">
+          <button type="button" class="welcome-chip-btn" data-action="send-preset-prompt" data-prompt="Explain my study progress.">
             <span>📊</span>
             <span>Explain my study progress.</span>
           </button>
-          <button class="welcome-chip-btn" onclick="app.sendPresetPrompt('I feel overwhelmed by my pending tasks. What should I do first?')">
+          <button type="button" class="welcome-chip-btn" data-action="send-preset-prompt" data-prompt="I feel overwhelmed by my pending tasks. What should I do first?">
             <span>💡</span>
             <span>I feel overwhelmed by my pending tasks. What should I do first?</span>
           </button>
@@ -3257,3 +3380,9 @@ class StudySprintApp {
 // Global bootstrap instance
 const app = new StudySprintApp();
 window.app = app;
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}

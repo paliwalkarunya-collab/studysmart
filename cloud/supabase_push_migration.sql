@@ -22,8 +22,17 @@ drop policy if exists "push_subscriptions_owner_all" on public.push_subscription
 create policy "push_subscriptions_owner_all"
   on public.push_subscriptions
   for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+alter table public.push_subscriptions
+  drop constraint if exists push_subscriptions_endpoint_allowlist_check;
+alter table public.push_subscriptions
+  add constraint push_subscriptions_endpoint_allowlist_check
+  check (
+    endpoint ~* '^https://(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+(\.[a-z0-9-]+)*\.push\.apple\.com|[a-z0-9-]+(\.[a-z0-9-]+)*\.notify\.windows\.com)(:[0-9]+)?(/|$)'
+  );
 
 create index if not exists idx_push_subscriptions_user_id on public.push_subscriptions(user_id);
 
@@ -79,7 +88,59 @@ ALTER TABLE public.classroom_sync_log
 ALTER TABLE public.classroom_sync_log
   ALTER COLUMN status SET DEFAULT 'success';
 
+ALTER TABLE public.user_settings
+  ADD COLUMN IF NOT EXISTS settings jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+ALTER TABLE public.tasks ALTER COLUMN user_id SET NOT NULL;
+ALTER TABLE public.subjects ALTER COLUMN user_id SET NOT NULL;
+ALTER TABLE public.classroom_sync_log ALTER COLUMN user_id SET NOT NULL;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, PUBLIC;
+REVOKE TRUNCATE, TRIGGER, REFERENCES ON ALL TABLES IN SCHEMA public FROM anon, authenticated, PUBLIC;
+
 GRANT USAGE ON SCHEMA public TO authenticated, service_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.push_subscriptions, public.classroom_sync_log TO authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  public.subjects,
+  public.tasks,
+  public.user_settings,
+  public.push_subscriptions,
+  public.classroom_sync_log
+  TO authenticated, service_role;
+
+DROP POLICY IF EXISTS "Own subjects" ON public.subjects;
+DROP POLICY IF EXISTS "subjects_owner_all" ON public.subjects;
+CREATE POLICY "subjects_owner_all"
+  ON public.subjects
+  FOR ALL
+  TO authenticated
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Own tasks" ON public.tasks;
+DROP POLICY IF EXISTS "tasks_owner_all" ON public.tasks;
+CREATE POLICY "tasks_owner_all"
+  ON public.tasks
+  FOR ALL
+  TO authenticated
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Own settings" ON public.user_settings;
+DROP POLICY IF EXISTS "user_settings_owner_all" ON public.user_settings;
+CREATE POLICY "user_settings_owner_all"
+  ON public.user_settings
+  FOR ALL
+  TO authenticated
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Own sync logs" ON public.classroom_sync_log;
+DROP POLICY IF EXISTS "classroom_sync_log_owner_all" ON public.classroom_sync_log;
+CREATE POLICY "classroom_sync_log_owner_all"
+  ON public.classroom_sync_log
+  FOR ALL
+  TO authenticated
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
 NOTIFY pgrst, 'reload schema';

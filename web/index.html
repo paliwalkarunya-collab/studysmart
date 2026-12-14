@@ -24,7 +24,7 @@
       <header class="nav-island-wrapper">
         <div class="floating-nav-island" aria-label="Workspace Header">
           <div class="header-top-row">
-            <div class="nav-brand" onclick="app.switchTab('dashboard')">
+            <div class="nav-brand" data-action="switch-tab" data-tab="dashboard">
               <div class="brand-mark" aria-hidden="true">S</div>
               <div class="brand-text">
                 <span class="brand-title">StudySprint</span>
@@ -33,20 +33,20 @@
             </div>
 
             <div class="nav-actions">
-              <button type="button" id="classroom-status-pill" class="classroom-status-pill is-disconnected" onclick="app.handleClassroomPillClick()" title="Connect Google Classroom">
+              <button type="button" id="classroom-status-pill" class="classroom-status-pill is-disconnected" data-action="classroom-pill-click" title="Connect Google Classroom">
                 <span class="classroom-pill-dot"></span>
                 <span class="classroom-pill-text">Connect Classroom</span>
               </button>
               <span class="topbar-date" id="header-date-display">Live Session</span>
-              <button type="button" id="floating-chat-trigger" class="icon-utility-btn" aria-label="Toggle AI Assistant Drawer" title="AI Assistant" onclick="app.toggleFloatingChat()">
+              <button type="button" id="floating-chat-trigger" class="icon-utility-btn" aria-label="Toggle AI Assistant Drawer" title="AI Assistant" data-action="toggle-floating-chat">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z"/></svg>
               </button>
-              <button type="button" id="btn-theme-toggle" class="theme-toggle-btn" onclick="app.toggleTheme()" aria-label="Toggle light or dark theme" title="Switch Theme">
+              <button type="button" id="btn-theme-toggle" class="theme-toggle-btn" data-action="toggle-theme" aria-label="Toggle light or dark theme" title="Switch Theme">
                 <svg class="theme-icon-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
                 <svg class="theme-icon-moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
               </button>
-              <button type="button" id="btn-cloud-auth-pill" class="btn-secondary-pill hidden" onclick="app.handleCloudAuthAction()">Sign In</button>
-              <button type="button" class="btn-island-primary" onclick="app.openNewTaskModal()">
+              <button type="button" id="btn-cloud-auth-pill" class="btn-secondary-pill hidden" data-action="cloud-auth-action">Sign In</button>
+              <button type="button" class="btn-island-primary" data-action="open-new-task-modal">
                 <span class="cta-text">Add Task</span>
                 <span class="btn-icon-circle" aria-hidden="true">+</span>
               </button>
@@ -54,23 +54,23 @@
           </div>
 
           <nav class="nav-tabs" role="tablist" aria-label="Workspace Sections">
-            <button class="nav-tab active" data-tab="dashboard" role="tab" aria-selected="true" onclick="app.switchTab('dashboard')">
+            <button type="button" class="nav-tab active" data-tab="dashboard" data-action="switch-tab" role="tab" aria-selected="true">
               <span>Dashboard</span>
             </button>
-            <button class="nav-tab" data-tab="tasks" role="tab" aria-selected="false" onclick="app.switchTab('tasks')">
+            <button type="button" class="nav-tab" data-tab="tasks" data-action="switch-tab" role="tab" aria-selected="false">
               <span>Tasks</span>
               <span class="badge-count" id="nav-pending-count">0</span>
             </button>
-            <button class="nav-tab" data-tab="scheduler" role="tab" aria-selected="false" onclick="app.switchTab('scheduler')">
+            <button type="button" class="nav-tab" data-tab="scheduler" data-action="switch-tab" role="tab" aria-selected="false">
               <span>Study Plan</span>
             </button>
-            <button class="nav-tab" data-tab="subjects" role="tab" aria-selected="false" onclick="app.switchTab('subjects')">
+            <button type="button" class="nav-tab" data-tab="subjects" data-action="switch-tab" role="tab" aria-selected="false">
               <span>Subjects</span>
             </button>
-            <button class="nav-tab" data-tab="chat" role="tab" aria-selected="false" onclick="app.switchTab('chat')">
+            <button type="button" class="nav-tab" data-tab="chat" data-action="switch-tab" role="tab" aria-selected="false">
               <span>AI Chat</span>
             </button>
-            <button class="nav-tab" data-tab="settings" role="tab" aria-selected="false" onclick="app.switchTab('settings')" title="Settings">
+            <button type="button" class="nav-tab" data-tab="settings" data-action="switch-tab" role="tab" aria-selected="false" title="Settings">
               <span>Settings</span>
             </button>
           </nav>
@@ -98,7 +98,7 @@
                 <span class="chip-label">Horizon</span>
                 <span class="chip-val" id="stat-horizon">7 Days</span>
               </div>
-              <button type="button" class="btn-secondary-pill" onclick="app.openQuickFocusFromNav()">Focus Timer</button>
+              <button type="button" class="btn-secondary-pill" data-action="open-quick-focus">Focus Timer</button>
             </div>
           </div>
 
@@ -112,10 +112,10 @@
               </div>
             </div>
             <div class="reconnect-banner-actions">
-              <button type="button" id="btn-classroom-banner-action" class="btn-island-primary reconnect-btn" onclick="app.handleClassroomBannerAction()">
+              <button type="button" id="btn-classroom-banner-action" class="btn-island-primary reconnect-btn" data-action="classroom-banner-action">
                 <span id="btn-classroom-banner-action-label">Reconnect Google Classroom</span>
               </button>
-              <button type="button" class="btn-subtle-pill" onclick="app.dismissReconnectBanner()" title="Dismiss notice">Dismiss</button>
+              <button type="button" class="btn-subtle-pill" data-action="dismiss-reconnect-banner" title="Dismiss notice">Dismiss</button>
             </div>
           </div>
 
@@ -175,7 +175,7 @@
                   <div>
                     <h3 class="card-title">Today's Study Plan</h3>
                   </div>
-                  <button class="btn-subtle-pill" onclick="app.switchTab('scheduler')">
+                  <button type="button" class="btn-subtle-pill" data-action="switch-tab" data-tab="scheduler">
                     <span>Full Schedule</span>
                     <span class="pill-arrow">↗</span>
                   </button>
@@ -217,7 +217,7 @@
           <div class="schedule-summary-pill" id="scheduler-summary-badge">
             0.0 Hours Planned Across 7 Days
           </div>
-          <button type="button" id="btn-export-ics" class="btn-secondary-pill btn-export-ics" onclick="app.exportScheduleIcs()">
+          <button type="button" id="btn-export-ics" class="btn-secondary-pill btn-export-ics" data-action="export-ics">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span>Export .ics</span>
           </button>
@@ -237,7 +237,7 @@
           </div>
 
           <div class="whatif-slider-cluster">
-            <input type="range" id="whatif-daily-hours" min="1.0" max="12.0" step="0.5" value="4.0" oninput="app.onWhatIfSliderInput(this.value)">
+            <input type="range" id="whatif-daily-hours" min="1.0" max="12.0" step="0.5" value="4.0">
             <div class="whatif-scale-labels">
               <span>1.0h</span>
               <span>4.0h</span>
@@ -249,8 +249,8 @@
           <div class="whatif-right-actions">
             <span class="whatif-infeasible-badge" id="whatif-infeasible-status">0 infeasible tasks at 4.0h/day</span>
             <div class="whatif-btn-row">
-              <button type="button" id="btn-whatif-reset" class="btn-subtle-pill" onclick="app.resetWhatIfPreview()">Reset Preview</button>
-              <button type="button" id="btn-whatif-apply" class="btn-island-primary whatif-apply-btn" onclick="app.applyWhatIfCapacity()">
+              <button type="button" id="btn-whatif-reset" class="btn-subtle-pill" data-action="reset-whatif">Reset Preview</button>
+              <button type="button" id="btn-whatif-apply" class="btn-island-primary whatif-apply-btn" data-action="apply-whatif">
                 <span>Apply Capacity</span>
                 <span class="btn-icon-circle">✓</span>
               </button>
@@ -285,27 +285,27 @@
         </div>
         <div class="tasks-header-controls">
           <div class="task-view-switch-bezel" role="group" aria-label="Task Layout Mode">
-            <button type="button" class="switch-pill active" id="btn-tasks-mode-folders" onclick="app.setTaskLayoutMode('folders')">
+            <button type="button" class="switch-pill active" id="btn-tasks-mode-folders" data-action="set-task-layout" data-mode="folders">
               <span>Folders</span>
             </button>
-            <button type="button" class="switch-pill" id="btn-tasks-mode-list" onclick="app.setTaskLayoutMode('list')">
+            <button type="button" class="switch-pill" id="btn-tasks-mode-list" data-action="set-task-layout" data-mode="list">
               <span>All Tasks</span>
             </button>
           </div>
           <div class="task-view-switch-bezel" role="group" aria-label="Task Status Filter">
-            <button type="button" class="switch-pill" id="btn-view-all" onclick="app.setTaskFilterView('all')">
+            <button type="button" class="switch-pill" id="btn-view-all" data-action="set-task-filter" data-view="all">
               <span>All</span>
               <span class="pill-number" id="tab-badge-all">0</span>
             </button>
-            <button type="button" class="switch-pill active" id="btn-view-pending" onclick="app.setTaskFilterView('pending')">
+            <button type="button" class="switch-pill active" id="btn-view-pending" data-action="set-task-filter" data-view="pending">
               <span>Pending</span>
               <span class="pill-number" id="tab-badge-pending">0</span>
             </button>
-            <button type="button" class="switch-pill" id="btn-view-missing" onclick="app.setTaskFilterView('missing')">
+            <button type="button" class="switch-pill" id="btn-view-missing" data-action="set-task-filter" data-view="missing">
               <span>Missing</span>
               <span class="pill-number" id="tab-badge-missing">0</span>
             </button>
-            <button type="button" class="switch-pill" id="btn-view-completed" onclick="app.setTaskFilterView('completed')">
+            <button type="button" class="switch-pill" id="btn-view-completed" data-action="set-task-filter" data-view="completed">
               <span>Completed</span>
               <span class="pill-number" id="tab-badge-completed">0</span>
             </button>
@@ -317,15 +317,15 @@
       <div class="filter-island-bezel">
         <div class="search-input-wrapper">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" id="task-search-input" class="search-field" placeholder="Search tasks by title or keyword..." oninput="app.onTaskSearchChange()">
+          <input type="text" id="task-search-input" class="search-field" placeholder="Search tasks by title or keyword...">
         </div>
 
         <div class="filter-select-group">
-          <select id="filter-subject-select" class="dropdown-filter" onchange="app.onTaskFilterChange()">
+          <select id="filter-subject-select" class="dropdown-filter">
             <option value="ALL">All Subjects</option>
           </select>
 
-          <select id="filter-type-select" class="dropdown-filter" onchange="app.onTaskFilterChange()">
+          <select id="filter-type-select" class="dropdown-filter">
             <option value="ALL">All Task Types</option>
             <option value="Assignment">Assignment</option>
             <option value="Lab Practical">Lab Practical</option>
@@ -336,13 +336,13 @@
             <option value="Revision">Revision</option>
           </select>
 
-          <select id="filter-source-select" class="dropdown-filter" onchange="app.onTaskFilterChange()">
+          <select id="filter-source-select" class="dropdown-filter">
             <option value="ALL">All Sources</option>
             <option value="classroom">Classroom Only</option>
             <option value="manual">Manual Only</option>
           </select>
 
-          <select id="sort-task-select" class="dropdown-filter" onchange="app.onTaskFilterChange()">
+          <select id="sort-task-select" class="dropdown-filter">
             <option value="priority_desc">Priority (High → Low)</option>
             <option value="deadline_asc">Earliest Deadline</option>
             <option value="duration_desc">Longest Duration</option>
@@ -370,7 +370,7 @@
           <h1 class="hero-headline">Enrolled Academic Subjects</h1>
           <p class="hero-subtext">Manage course subjects, color accents, and inspect subject-level completion velocity.</p>
         </div>
-        <button class="btn-island-primary" onclick="app.openNewSubjectModal()">
+        <button type="button" class="btn-island-primary" data-action="open-new-subject-modal">
           <span>Add Subject</span>
           <span class="btn-icon-circle">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -436,7 +436,7 @@
 
             <div class="sidebar-block">
               <div class="card-eyebrow">Model Selection</div>
-              <select id="chat-model-select" class="dropdown-filter" style="width: 100%;" onchange="app.setChatModel(this.value)">
+              <select id="chat-model-select" class="dropdown-filter" style="width: 100%;">
                 <option value="qwen/qwen3.8-27b" selected>Qwen 3.8 27B (Groq Fast &amp; Accurate - Recommended)</option>
                 <option value="openai/gpt-oss-120b">GPT OSS 120B (Groq High Capacity)</option>
                 <option value="openai/gpt-oss-20b">GPT OSS 20B (Groq Fast)</option>
@@ -447,27 +447,27 @@
             <div class="sidebar-block">
               <div class="card-eyebrow">Suggested Academic Inquiries</div>
               <div class="prompt-chips-column">
-                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('What should I study today?')">
+                <button type="button" class="prompt-chip-btn" data-action="send-preset-prompt" data-prompt="What should I study today?">
                   <span class="chip-icon">📅</span>
                   <span>What should I study today?</span>
                 </button>
-                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('Which deadlines are coming up?')">
+                <button type="button" class="prompt-chip-btn" data-action="send-preset-prompt" data-prompt="Which deadlines are coming up?">
                   <span class="chip-icon">⏳</span>
                   <span>Which deadlines are coming up?</span>
                 </button>
-                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('Which subject needs the most attention?')">
+                <button type="button" class="prompt-chip-btn" data-action="send-preset-prompt" data-prompt="Which subject needs the most attention?">
                   <span class="chip-icon">🎯</span>
                   <span>Which subject needs the most attention?</span>
                 </button>
-                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('Help me plan my next 2 hours.')">
+                <button type="button" class="prompt-chip-btn" data-action="send-preset-prompt" data-prompt="Help me plan my next 2 hours.">
                   <span class="chip-icon">⏱️</span>
                   <span>Help me plan my next 2 hours.</span>
                 </button>
-                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('Explain my study progress.')">
+                <button type="button" class="prompt-chip-btn" data-action="send-preset-prompt" data-prompt="Explain my study progress.">
                   <span class="chip-icon">📊</span>
                   <span>Explain my study progress.</span>
                 </button>
-                <button class="prompt-chip-btn" onclick="app.sendPresetPrompt('I feel overwhelmed by my pending tasks. What should I do first?')">
+                <button type="button" class="prompt-chip-btn" data-action="send-preset-prompt" data-prompt="I feel overwhelmed by my pending tasks. What should I do first?">
                   <span class="chip-icon">💡</span>
                   <span>I feel overwhelmed by my pending tasks. What should I do first?</span>
                 </button>
@@ -475,7 +475,7 @@
             </div>
 
             <div class="sidebar-block bottom-actions">
-              <button class="btn-danger-pill" style="width: 100%; justify-content: center;" onclick="app.clearChatHistory()">
+              <button type="button" class="btn-danger-pill" style="width: 100%; justify-content: center;" data-action="clear-chat-history">
                 <span>Clear Conversation Memory</span>
               </button>
             </div>
@@ -490,10 +490,10 @@
             </div>
 
             <div class="chat-input-bezel">
-              <textarea id="full-chat-input" class="chat-textarea" placeholder="Ask StudySprint AI about your workload, priorities, schedule, or course concepts..." rows="2" onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); app.sendChatMessage('full'); }"></textarea>
+              <textarea id="full-chat-input" class="chat-textarea" placeholder="Ask StudySprint AI about your workload, priorities, schedule, or course concepts..." rows="2"></textarea>
               <div class="chat-input-actions">
                 <span class="chat-memory-hint">🧠 Persistent memory active &bull; Live workspace synced</span>
-                <button class="btn-island-primary chat-send-btn" onclick="app.sendChatMessage('full')">
+                <button type="button" class="btn-island-primary chat-send-btn" data-action="send-chat" data-source="full">
                   <span>Send</span>
                   <span class="btn-icon-circle">↗</span>
                 </button>
@@ -526,7 +526,7 @@
                 Daily Study Capacity (Hours / Day)
                 <span class="label-val" id="setting-hours-preview">4.0 hrs</span>
               </label>
-              <input type="range" id="setting-daily-hours" min="1.0" max="12.0" step="0.5" value="4.0" oninput="document.getElementById('setting-hours-preview').innerText = parseFloat(this.value).toFixed(1) + ' hrs'; app.markSettingsDirty();">
+              <input type="range" id="setting-daily-hours" min="1.0" max="12.0" step="0.5" value="4.0">
               <span class="input-helper">The greedy scheduler never exceeds this study limit on any given day.</span>
             </div>
 
@@ -535,16 +535,16 @@
                 Planning Horizon (Days)
                 <span class="label-val" id="setting-horizon-preview">7 days</span>
               </label>
-              <input type="range" id="setting-horizon" min="3" max="30" step="1" value="7" oninput="document.getElementById('setting-horizon-preview').innerText = this.value + ' days'; app.markSettingsDirty();">
+              <input type="range" id="setting-horizon" min="3" max="30" step="1" value="7">
               <span class="input-helper">Number of forward calendar days to generate study sessions for.</span>
             </div>
 
             <div class="form-group">
               <label for="setting-semester" class="form-label">Semester &amp; Program Label</label>
-              <input type="text" id="setting-semester" class="form-input" placeholder="e.g. Semester 4 - B.Tech CSE" oninput="app.markSettingsDirty()">
+              <input type="text" id="setting-semester" class="form-input" placeholder="e.g. Semester 4 - B.Tech CSE">
             </div>
 
-            <button class="btn-island-primary" onclick="app.saveSettings()">
+            <button type="button" class="btn-island-primary" data-action="save-settings">
               <span>Save Settings</span>
               <span class="btn-icon-circle">✓</span>
             </button>
@@ -562,7 +562,7 @@
                   <h4 class="action-heading">Seed Comprehensive Demo Dataset</h4>
                   <p class="action-text">Populates 5 academic subjects and 16 diverse assignments, exams, and projects.</p>
                 </div>
-                <button class="btn-secondary-pill" onclick="app.seedSampleData()">Seed Data</button>
+                <button type="button" class="btn-secondary-pill" data-action="seed-sample-data">Seed Data</button>
               </div>
 
               <div class="data-action-row danger-row" id="settings-reset-row">
@@ -570,7 +570,7 @@
                   <h4 class="action-heading">Reset Workspace to Empty</h4>
                   <p class="action-text">Clears all subjects and task records. (Cannot be undone without re-seeding).</p>
                 </div>
-                <button class="btn-danger-pill" onclick="app.resetWorkspace()">Reset Data</button>
+                <button type="button" class="btn-danger-pill" data-action="reset-workspace">Reset Data</button>
               </div>
             </div>
           </div>
@@ -604,7 +604,7 @@
                     <div class="toggle-sub">Automatically fetch pending and missing assignments on startup and on schedule.</div>
                   </div>
                   <label class="obsidian-switch">
-                    <input type="checkbox" id="setting-classroom-auto-sync" checked onchange="app.markSettingsDirty()">
+                    <input type="checkbox" id="setting-classroom-auto-sync" checked>
                     <span class="obsidian-slider"></span>
                   </label>
                 </div>
@@ -614,7 +614,7 @@
                     <div class="toggle-label">Sync Interval</div>
                     <div class="toggle-sub">How often the background daemon checks Google Classroom.</div>
                   </div>
-                  <select id="setting-classroom-interval" class="dropdown-filter" onchange="app.markSettingsDirty()">
+                  <select id="setting-classroom-interval" class="dropdown-filter">
                     <option value="5">Every 5 mins</option>
                     <option value="15" selected>Every 15 mins</option>
                     <option value="30">Every 30 mins</option>
@@ -628,7 +628,7 @@
                     <div class="toggle-sub">Mark Classroom tasks completed when turned in (only on verified scrapes).</div>
                   </div>
                   <label class="obsidian-switch">
-                    <input type="checkbox" id="setting-classroom-auto-complete" checked onchange="app.markSettingsDirty()">
+                    <input type="checkbox" id="setting-classroom-auto-complete" checked>
                     <span class="obsidian-slider"></span>
                   </label>
                 </div>
@@ -639,7 +639,7 @@
                     <div class="toggle-sub">Use server-side AI estimation for new Classroom assignment difficulty and hours.</div>
                   </div>
                   <label class="obsidian-switch">
-                    <input type="checkbox" id="setting-classroom-ai-estimate" checked onchange="app.markSettingsDirty()">
+                    <input type="checkbox" id="setting-classroom-ai-estimate" checked>
                     <span class="obsidian-slider"></span>
                   </label>
                 </div>
@@ -651,7 +651,7 @@
                     <div class="toggle-label">Course-to-Subject Mapping</div>
                     <div class="toggle-sub">Map Google Classroom course names to existing StudySprint subjects.</div>
                   </div>
-                  <button type="button" class="btn-secondary-pill" onclick="app.addClassroomMappingRow()">+ Add Mapping</button>
+                  <button type="button" class="btn-secondary-pill" data-action="add-classroom-mapping">+ Add Mapping</button>
                 </div>
                 <div id="classroom-subject-map-list" class="classroom-subject-map-list">
                   <!-- Rendered dynamically -->
@@ -661,10 +661,10 @@
 
             <div class="classroom-settings-actions">
               <div class="classroom-action-left">
-                <button type="button" id="btn-classroom-connect-sync" class="btn-secondary-pill" onclick="app.handleClassroomSettingsPrimaryAction()">Connect Google Classroom</button>
-                <button type="button" id="btn-classroom-disconnect" class="btn-danger-pill hidden" onclick="app.disconnectClassroom()">Disconnect</button>
+                <button type="button" id="btn-classroom-connect-sync" class="btn-secondary-pill" data-action="classroom-pill-click">Connect Google Classroom</button>
+                <button type="button" id="btn-classroom-disconnect" class="btn-danger-pill hidden" data-action="disconnect-classroom">Disconnect</button>
               </div>
-              <button type="button" id="btn-save-classroom-settings" class="btn-island-primary" onclick="app.saveClassroomSettings()">
+              <button type="button" id="btn-save-classroom-settings" class="btn-island-primary" data-action="save-classroom-settings">
                 <span>Save Classroom Settings</span>
                 <span class="btn-icon-circle">✓</span>
               </button>
@@ -694,10 +694,10 @@
 
             <div class="classroom-settings-actions">
               <div class="classroom-action-left">
-                <button type="button" id="btn-push-toggle" class="btn-island-primary" onclick="app.togglePushNotifications()">
+                <button type="button" id="btn-push-toggle" class="btn-island-primary" data-action="toggle-push">
                   <span id="btn-push-toggle-label">Enable Push Alerts</span>
                 </button>
-                <button type="button" id="btn-push-test" class="btn-secondary-pill" onclick="app.sendTestPushNotification()" disabled>Send Test Alert</button>
+                <button type="button" id="btn-push-test" class="btn-secondary-pill" data-action="send-test-push" disabled>Send Test Alert</button>
               </div>
             </div>
           </div>
@@ -710,7 +710,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: ADD / EDIT TASK -->
   <!-- ========================================================================= -->
-  <div id="modal-task" class="modal-backdrop hidden" onclick="if(event.target === this) app.closeTaskModal()">
+  <div id="modal-task" class="modal-backdrop hidden">
     <div class="bezel-shell modal-shell">
       <div class="bezel-core modal-core">
         <div class="modal-header">
@@ -718,10 +718,10 @@
             <div class="card-eyebrow" id="modal-task-eyebrow">Task Configuration</div>
             <h2 class="modal-title" id="modal-task-title">Add New Study Task</h2>
           </div>
-          <button class="modal-close-btn" onclick="app.closeTaskModal()">&times;</button>
+          <button type="button" class="modal-close-btn" data-action="close-modal" data-modal="modal-task">&times;</button>
         </div>
 
-        <form id="task-form" onsubmit="event.preventDefault(); app.submitTaskForm();">
+        <form id="task-form">
           <input type="hidden" id="form-task-id">
 
           <div class="form-group">
@@ -765,7 +765,7 @@
                 <span class="sim-feature-name">Task Difficulty</span>
                 <span class="sim-feature-val" id="form-diff-val">3 - Moderate</span>
               </div>
-              <input type="range" id="form-task-difficulty" min="1" max="5" step="1" value="3" oninput="app.updateTaskFormSliders()">
+              <input type="range" id="form-task-difficulty" min="1" max="5" step="1" value="3">
             </div>
 
             <div class="sim-slider-row">
@@ -773,7 +773,7 @@
                 <span class="sim-feature-name">Preparation Level (%)</span>
                 <span class="sim-feature-val" id="form-prep-val">50%</span>
               </div>
-              <input type="range" id="form-task-prep" min="0" max="100" step="5" value="50" oninput="app.updateTaskFormSliders()">
+              <input type="range" id="form-task-prep" min="0" max="100" step="5" value="50">
             </div>
 
             <div class="sim-slider-row">
@@ -781,7 +781,7 @@
                 <span class="sim-feature-name">Student Personal Priority</span>
                 <span class="sim-feature-val" id="form-priority-val">3 - Normal</span>
               </div>
-              <input type="range" id="form-task-priority" min="1" max="5" step="1" value="3" oninput="app.updateTaskFormSliders()">
+              <input type="range" id="form-task-priority" min="1" max="5" step="1" value="3">
             </div>
           </div>
 
@@ -791,7 +791,7 @@
           </div>
 
           <div class="modal-footer-row">
-            <button type="button" class="btn-subtle-pill" onclick="app.closeTaskModal()">Cancel</button>
+            <button type="button" class="btn-subtle-pill" data-action="close-modal" data-modal="modal-task">Cancel</button>
             <button type="submit" class="btn-island-primary">
               <span id="form-task-submit-label">Create Task</span>
               <span class="btn-icon-circle">✓</span>
@@ -805,7 +805,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: ADD / EDIT SUBJECT -->
   <!-- ========================================================================= -->
-  <div id="modal-subject" class="modal-backdrop hidden" onclick="if(event.target === this) app.closeSubjectModal()">
+  <div id="modal-subject" class="modal-backdrop hidden">
     <div class="bezel-shell modal-shell">
       <div class="bezel-core modal-core">
         <div class="modal-header">
@@ -813,10 +813,10 @@
             <div class="card-eyebrow">Subject Details</div>
             <h2 class="modal-title" id="modal-subject-title">Add Course Subject</h2>
           </div>
-          <button class="modal-close-btn" onclick="app.closeSubjectModal()">&times;</button>
+          <button type="button" class="modal-close-btn" data-action="close-modal" data-modal="modal-subject">&times;</button>
         </div>
 
-        <form id="subject-form" onsubmit="event.preventDefault(); app.submitSubjectForm();">
+        <form id="subject-form">
           <input type="hidden" id="form-sub-id">
 
           <div class="form-group">
@@ -841,7 +841,7 @@
           </div>
 
           <div class="modal-footer-row">
-            <button type="button" class="btn-subtle-pill" onclick="app.closeSubjectModal()">Cancel</button>
+            <button type="button" class="btn-subtle-pill" data-action="close-modal" data-modal="modal-subject">Cancel</button>
             <button type="submit" class="btn-island-primary">
               <span id="form-sub-submit-label">Save Subject</span>
               <span class="btn-icon-circle">✓</span>
@@ -855,7 +855,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: WHY THIS SCORE? (EXPLANATION POPOVER) -->
   <!-- ========================================================================= -->
-  <div id="modal-score-explain" class="modal-backdrop hidden" onclick="if(event.target === this) app.closeScoreExplainModal()">
+  <div id="modal-score-explain" class="modal-backdrop hidden">
     <div class="bezel-shell modal-shell score-explain-shell">
       <div class="bezel-core modal-core">
         <div class="modal-header">
@@ -863,7 +863,7 @@
             <div class="card-eyebrow">Explainable Decision Intelligence</div>
             <h2 class="modal-title" id="explain-task-title">Score Breakdown</h2>
           </div>
-          <button class="modal-close-btn" onclick="app.closeScoreExplainModal()">&times;</button>
+          <button type="button" class="modal-close-btn" data-action="close-modal" data-modal="modal-score-explain">&times;</button>
         </div>
 
         <div class="explain-content-box">
@@ -908,7 +908,7 @@
         </div>
 
         <div class="modal-footer-row">
-          <button type="button" class="btn-island-primary" onclick="app.closeScoreExplainModal()">
+          <button type="button" class="btn-island-primary" data-action="close-modal" data-modal="modal-score-explain">
             <span>Understood</span>
             <span class="btn-icon-circle">✓</span>
           </button>
@@ -920,7 +920,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: TASK DETAIL & ON-DEMAND AI SOLVE -->
   <!-- ========================================================================= -->
-  <div id="modal-task-detail" class="modal-backdrop hidden" onclick="if(event.target === this) app.closeTaskDetailModal()">
+  <div id="modal-task-detail" class="modal-backdrop hidden">
     <div class="bezel-shell modal-shell" style="max-width: 620px;">
       <div class="bezel-core modal-core">
         <div class="modal-header">
@@ -928,7 +928,7 @@
             <div class="card-eyebrow" id="detail-subject-badge">Coursework Details</div>
             <h2 class="modal-title" id="detail-task-title">Assignment</h2>
           </div>
-          <button type="button" class="modal-close-btn" onclick="app.closeTaskDetailModal()">&times;</button>
+          <button type="button" class="modal-close-btn" data-action="close-modal" data-modal="modal-task-detail">&times;</button>
         </div>
 
         <div class="task-top-badges" id="detail-task-badges" style="margin-bottom: 14px;"></div>
@@ -960,16 +960,16 @@
           </div>
         </div>
         <div class="chat-header-actions">
-          <button class="chat-icon-btn" id="drawer-size-toggle-btn" title="Expand Workspace" onclick="app.toggleDrawerSize()">
+          <button type="button" class="chat-icon-btn" id="drawer-size-toggle-btn" title="Expand Workspace" data-action="toggle-drawer-size">
             <svg id="drawer-size-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
           </button>
-          <button class="chat-icon-btn" title="Open Full Page Tab" onclick="app.switchTab('chat'); app.closeFloatingChat();">
+          <button type="button" class="chat-icon-btn" title="Open Full Page Tab" data-action="open-chat-tab">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
           </button>
-          <button class="chat-icon-btn" title="Clear Memory" onclick="app.clearChatHistory()">
+          <button type="button" class="chat-icon-btn" title="Clear Memory" data-action="clear-chat-history">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
           </button>
-          <button class="chat-icon-btn" id="floating-chat-close-btn" title="Close" onclick="event.stopPropagation(); app.closeFloatingChat();">
+          <button type="button" class="chat-icon-btn" id="floating-chat-close-btn" title="Close" data-action="close-floating-chat" data-stop-propagation="true">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -981,8 +981,8 @@
 
       <div class="floating-chat-footer">
         <div class="floating-input-row">
-          <input type="text" id="floating-chat-input" class="floating-text-input" placeholder="Ask StudySprint AI anything..." onkeydown="if(event.key === 'Enter') { event.preventDefault(); app.sendChatMessage('floating'); }">
-          <button class="btn-send-mini" title="Send Message" onclick="app.sendChatMessage('floating')">
+          <input type="text" id="floating-chat-input" class="floating-text-input" placeholder="Ask StudySprint AI anything...">
+          <button type="button" class="btn-send-mini" title="Send Message" data-action="send-chat" data-source="floating">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           </button>
         </div>
@@ -1003,7 +1003,7 @@
             <div class="focus-task-title" id="focus-task-title">Select a task</div>
           </div>
         </div>
-        <button type="button" class="chat-icon-btn" id="focus-close-btn" title="Close Focus Timer" onclick="app.closeFocusTimer()">
+        <button type="button" class="chat-icon-btn" id="focus-close-btn" title="Close Focus Timer" data-action="close-focus-timer">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -1014,10 +1014,10 @@
       </div>
 
       <div class="focus-presets-row">
-        <button type="button" class="focus-preset-pill active" id="focus-preset-25" onclick="app.setFocusPreset(25)">25m</button>
-        <button type="button" class="focus-preset-pill" id="focus-preset-50" onclick="app.setFocusPreset(50)">50m</button>
+        <button type="button" class="focus-preset-pill active" id="focus-preset-25" data-action="set-focus-preset" data-minutes="25">25m</button>
+        <button type="button" class="focus-preset-pill" id="focus-preset-50" data-action="set-focus-preset" data-minutes="50">50m</button>
         <div class="focus-custom-wrap">
-          <input type="number" id="focus-custom-minutes" class="focus-custom-input" min="1" max="180" value="25" aria-label="Custom focus minutes" onchange="app.onFocusCustomChange(this.value)">
+          <input type="number" id="focus-custom-minutes" class="focus-custom-input" min="1" max="180" value="25" aria-label="Custom focus minutes">
           <span class="focus-custom-unit">min</span>
         </div>
       </div>
@@ -1025,18 +1025,18 @@
       <div id="focus-timer-hint" class="focus-timer-hint hidden"></div>
 
       <div class="focus-controls-row">
-        <button type="button" id="focus-start-pause-btn" class="btn-island-primary focus-start-btn" onclick="app.toggleFocusTimer()">
+        <button type="button" id="focus-start-pause-btn" class="btn-island-primary focus-start-btn" data-action="toggle-focus-timer">
           <span id="focus-start-pause-label">Start</span>
           <span class="btn-icon-circle">▶</span>
         </button>
-        <button type="button" id="focus-log-stop-btn" class="btn-secondary-pill focus-log-btn" onclick="app.logAndStopFocusTimer(false)">Log &amp; Stop</button>
-        <button type="button" id="focus-reset-btn" class="btn-subtle-pill" onclick="app.resetFocusTimer()">Reset</button>
+        <button type="button" id="focus-log-stop-btn" class="btn-secondary-pill focus-log-btn" data-action="log-stop-focus-timer">Log &amp; Stop</button>
+        <button type="button" id="focus-reset-btn" class="btn-subtle-pill" data-action="reset-focus-timer">Reset</button>
       </div>
     </div>
   </aside>
 
   <!-- Cloud Auth Sign-In Modal (Cloudflare Pages + Supabase Mode) -->
-  <div id="modal-cloud-auth" class="modal-backdrop hidden" onclick="if(event.target === this) app.closeCloudAuthModal()">
+  <div id="modal-cloud-auth" class="modal-backdrop hidden">
     <div class="bezel-shell modal-shell" style="max-width: 440px;">
       <div class="bezel-core modal-core">
         <div class="modal-header">
@@ -1044,9 +1044,9 @@
             <div class="card-eyebrow">StudySprint Cloud Sync</div>
             <h2 class="modal-title">Sign In to Cloud Workspace</h2>
           </div>
-          <button type="button" class="modal-close-btn" onclick="app.closeCloudAuthModal()">&times;</button>
+          <button type="button" class="modal-close-btn" data-action="close-modal" data-modal="modal-cloud-auth">&times;</button>
         </div>
-        <form id="cloud-auth-form" onsubmit="event.preventDefault(); app.submitCloudAuthForm();">
+        <form id="cloud-auth-form">
           <div class="form-group">
             <label class="form-label" for="auth-email-input">Email</label>
             <input type="email" id="auth-email-input" class="form-input" placeholder="you@university.edu" required>
@@ -1061,7 +1061,7 @@
               <span>Sign In</span>
               <span class="btn-icon-circle">→</span>
             </button>
-            <button type="button" id="btn-auth-signup" class="btn-secondary-pill" onclick="app.submitCloudAuthForm(true)">Create Account</button>
+            <button type="button" id="btn-auth-signup" class="btn-secondary-pill" data-action="cloud-signup">Create Account</button>
           </div>
         </form>
       </div>
@@ -1070,23 +1070,23 @@
 
   <!-- Mobile Bottom Navigation Bar (<= 768px) -->
   <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
-    <button type="button" class="mobile-nav-item active" data-mobile-tab="dashboard" onclick="app.switchTab('dashboard')">
+    <button type="button" class="mobile-nav-item active" data-mobile-tab="dashboard" data-action="switch-tab" data-tab="dashboard">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
       <span>Dashboard</span>
     </button>
-    <button type="button" class="mobile-nav-item" data-mobile-tab="tasks" onclick="app.switchTab('tasks')">
+    <button type="button" class="mobile-nav-item" data-mobile-tab="tasks" data-action="switch-tab" data-tab="tasks">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
       <span>Subjects</span>
     </button>
-    <button type="button" class="mobile-nav-item" data-mobile-tab="scheduler" onclick="app.switchTab('scheduler')">
+    <button type="button" class="mobile-nav-item" data-mobile-tab="scheduler" data-action="switch-tab" data-tab="scheduler">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
       <span>Plan</span>
     </button>
-    <button type="button" class="mobile-nav-item" data-mobile-tab="focus" onclick="app.openQuickFocusFromNav()">
+    <button type="button" class="mobile-nav-item" data-mobile-tab="focus" data-action="open-quick-focus">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
       <span>Focus</span>
     </button>
-    <button type="button" class="mobile-nav-item" data-mobile-tab="settings" onclick="app.switchTab('settings')">
+    <button type="button" class="mobile-nav-item" data-mobile-tab="settings" data-action="switch-tab" data-tab="settings">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       <span>Settings</span>
     </button>
@@ -1101,12 +1101,5 @@
   <script src="/js/config.js"></script>
   <script src="/js/data-client.js"></script>
   <script src="/js/app.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      });
-    }
-  </script>
 </body>
 </html>

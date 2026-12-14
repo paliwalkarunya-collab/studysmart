@@ -1,3 +1,4 @@
+const ALLOWED_ORIGIN = 'https://studysmart-dfn.pages.dev';
 const encoder = new TextEncoder();
 
 function jsonResponse(data, status = 200) {
@@ -5,9 +6,10 @@ function jsonResponse(data, status = 200) {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Push-Secret'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Push-Secret',
+      'Vary': 'Origin'
     }
   });
 }
@@ -16,11 +18,45 @@ export async function onRequestOptions() {
   return new Response(null, {
     status: 204,
     headers: {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Push-Secret'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Push-Secret',
+      'Vary': 'Origin'
     }
   });
+}
+
+async function timingSafeSecretMatch(provided, expected) {
+  if (!provided || !expected) return false;
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(provided)),
+    crypto.subtle.digest('SHA-256', encoder.encode(expected))
+  ]);
+  if (typeof crypto.subtle.timingSafeEqual === 'function') {
+    return crypto.subtle.timingSafeEqual(ha, hb);
+  }
+  const a = new Uint8Array(ha);
+  const b = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+function isAllowedPushEndpoint(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || '').trim());
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'fcm.googleapis.com' ||
+      host === 'updates.push.services.mozilla.com' ||
+      host === 'web.push.apple.com' ||
+      host.endsWith('.push.apple.com') ||
+      host.endsWith('.notify.windows.com')
+    );
+  } catch (_) {
+    return false;
+  }
 }
 
 function b64uEncode(bytes) {
@@ -190,6 +226,9 @@ async function encryptWebPushPayload(subscription, payloadObject, customSalt = n
 }
 
 async function sendWebPush(subscription, payloadObj, env) {
+  if (!isAllowedPushEndpoint(subscription.endpoint)) {
+    throw new Error('Blocked disallowed push subscription endpoint.');
+  }
   const bodyBytes = await encryptWebPushPayload(subscription, payloadObj);
   const authHeader = await createVapidAuthHeader(
     subscription.endpoint,
@@ -213,8 +252,7 @@ async function sendWebPush(subscription, payloadObj, env) {
   return {
     ok: resp.ok,
     status: resp.status,
-    expired: resp.status === 404 || resp.status === 410,
-    text: resp.ok ? '' : (await resp.text()).slice(0, 200)
+    expired: resp.status === 404 || resp.status === 410
   };
 }
 
@@ -284,7 +322,7 @@ export async function onRequestPost(context) {
 
   const pushSecretHeader = String(request.headers.get('X-Push-Secret') || '').trim();
   const expectedSecret = String(env.PUSH_WEBHOOK_SECRET || '').trim();
-  const isWebhookCaller = Boolean(expectedSecret && pushSecretHeader && pushSecretHeader === expectedSecret);
+  const isWebhookCaller = await timingSafeSecretMatch(pushSecretHeader, expectedSecret);
 
   let targetUserId = '';
   let userToken = '';
@@ -304,6 +342,10 @@ export async function onRequestPost(context) {
     const user = await verifySupabaseJwt(userToken, env).catch(() => null);
     if (!user) {
       return jsonResponse({ success: false, ok: false, error: 'Invalid or expired Supabase session token.' }, 401);
+    }
+    const ownerId = String(env.OWNER_USER_ID || '').trim();
+    if (ownerId && user.id !== ownerId) {
+      return jsonResponse({ success: false, ok: false, error: 'Forbidden: account not authorized.' }, 403);
     }
     targetUserId = user.id;
 
@@ -363,7 +405,7 @@ export async function onRequestPost(context) {
         sent++;
       } else {
         failed++;
-        if (res.text) errors.push(`HTTP ${res.status}: ${res.text}`);
+        errors.push(`Push delivery failed (HTTP ${res.status})`);
         if (res.expired && sub.id) {
           await supabaseRest(
             env,

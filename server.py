@@ -576,12 +576,21 @@ class StudySprintHandler(BaseHTTPRequestHandler):
             return
 
         # ------------------- STATIC ASSET SERVING -------------------
-        # Normalize relative path to web directory
-        rel_path = parsed.path.lstrip("/")
+        # Normalize relative path to web directory and enforce containment
+        web_root = os.path.realpath(WEB_DIR)
+        rel_path = unquote(parsed.path).lstrip("/")
         if not rel_path or rel_path == "index.html":
-            file_path = os.path.join(WEB_DIR, "index.html")
+            candidate_path = os.path.join(web_root, "index.html")
         else:
-            file_path = os.path.join(WEB_DIR, rel_path.replace("/", os.sep))
+            candidate_path = os.path.join(web_root, rel_path.replace("/", os.sep))
+        file_path = os.path.realpath(candidate_path)
+        try:
+            inside_web = os.path.commonpath([web_root, file_path]) == web_root
+        except ValueError:
+            inside_web = False
+        if not inside_web:
+            self._send_error("Forbidden", 403)
+            return
 
         if os.path.exists(file_path) and os.path.isfile(file_path):
             content_type, _ = mimetypes.guess_type(file_path)

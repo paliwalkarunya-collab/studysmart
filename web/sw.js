@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studysprint-shell-v9';
+const CACHE_NAME = 'studysprint-shell-v10';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -115,7 +115,13 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const targetRaw = (event.notification.data && event.notification.data.url) || '/';
-  const targetUrl = new URL(targetRaw, self.location.origin).href;
+  let targetUrl = new URL('/', self.location.origin).href;
+  try {
+    const parsed = new URL(String(targetRaw), self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      targetUrl = parsed.href;
+    }
+  } catch (_) {}
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {

@@ -236,7 +236,7 @@
       if (!this.supabase) {
         let createClientFn = window.__SUPABASE_CREATE_CLIENT__;
         if (!createClientFn) {
-          const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+          const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm');
           createClientFn = mod.createClient;
         }
         this.supabase = createClientFn(this.config.SUPABASE_URL, this.config.SUPABASE_PUBLISHABLE_KEY);

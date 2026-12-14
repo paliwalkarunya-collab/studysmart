@@ -1,11 +1,14 @@
+const ALLOWED_ORIGIN = 'https://studysmart-dfn.pages.dev';
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Vary': 'Origin'
     }
   });
 }
@@ -14,9 +17,10 @@ export async function onRequestOptions() {
   return new Response(null, {
     status: 204,
     headers: {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Vary': 'Origin'
     }
   });
 }
@@ -133,6 +137,10 @@ export async function onRequestPost(context) {
   }
   if (!user) {
     return jsonResponse({ success: false, ok: false, error: 'Invalid or expired Supabase session token.' }, 401);
+  }
+  const ownerId = String(env.OWNER_USER_ID || '').trim();
+  if (ownerId && user.id !== ownerId) {
+    return jsonResponse({ success: false, ok: false, error: 'Forbidden: account not authorized.' }, 403);
   }
 
   let body;
